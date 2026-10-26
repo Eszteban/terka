@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -44,6 +45,7 @@ class _AboutViewState extends State<AboutView> {
   int _eggCounter = 0;
   bool _showFox = false;
   bool _useComicSans = false;
+  late final TapGestureRecognizer _emailRecognizer;
 
   void _onLogoTap() {
     if (_showFox) return;
@@ -69,6 +71,14 @@ class _AboutViewState extends State<AboutView> {
   void initState() {
     super.initState();
     _loadPackageInfo();
+    _emailRecognizer = TapGestureRecognizer()
+      ..onTap = () => _openLink('mailto:${AppTexts.developerEmail}');
+  }
+
+  @override
+  void dispose() {
+    _emailRecognizer.dispose();
+    super.dispose();
   }
 
   Future<void> _loadPackageInfo() async {
@@ -318,34 +328,48 @@ class _AboutViewState extends State<AboutView> {
                 title: AppTexts.aboutDeveloper,
                 subtitle: '',
                 children: [
-                  Text(
-                    AppTexts.aboutCreatedBy,
-                    style: const TextStyle(fontSize: 14, height: 1.4),
+                  Text.rich(
+                    TextSpan(
+                      style: const TextStyle(fontSize: 14, height: 1.4),
+                      children: [
+                        TextSpan(text: AppTexts.aboutCreatedByAuthor),
+                        const TextSpan(text: '\n\n'),
+                        TextSpan(text: AppTexts.aboutProblemContactPrefix),
+                        TextSpan(
+                          text: AppTexts.developerEmail,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            decoration: TextDecoration.underline,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          recognizer: _emailRecognizer,
+                          mouseCursor: SystemMouseCursors.click,
+                        ),
+                      ],
+                    ),
                     textAlign: TextAlign.start,
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Row(
+                  Wrap(
+                    spacing: AppSpacing.md,
+                    runSpacing: AppSpacing.sm,
                     children: [
                       ElevatedButton.icon(
-                        onPressed: () => _openLink(
-                          'mailto:terka@eszteban.hu',
-                        ),
-                        icon: const Icon(Icons.email_outlined, size: 18),
-                        label: Text(
-                          AppTexts.aboutContactDeveloper,
-                        ),
+                        onPressed: () =>
+                            _openLink('https://eszteban.hu'),
+                        icon: const Icon(Icons.language, size: 18),
+                        label: Text(AppTexts.aboutWebsite),
                         style: ElevatedButton.styleFrom(
                           elevation: 0,
-                          backgroundColor: AppColors.seed.withValues(alpha: 0.1),
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.primary,
+                          backgroundColor:
+                              AppColors.seed.withValues(alpha: 0.1),
+                          foregroundColor:
+                              Theme.of(context).colorScheme.primary,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.md),
                       ElevatedButton.icon(
                         onPressed: () =>
                             _openLink('https://github.com/Eszteban/terka-ui'),
@@ -353,16 +377,29 @@ class _AboutViewState extends State<AboutView> {
                         label: Text(AppTexts.aboutGithub),
                         style: ElevatedButton.styleFrom(
                           elevation: 0,
-                          backgroundColor: AppColors.seed.withValues(alpha: 0.1),
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.primary,
+                          backgroundColor:
+                              AppColors.seed.withValues(alpha: 0.1),
+                          foregroundColor:
+                              Theme.of(context).colorScheme.primary,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                       ),
                     ],
+                  ),
+                ],
+              ),
+
+              // Hosztolás Card
+              _buildCard(
+                icon: Icons.dns_outlined,
+                title: AppTexts.aboutHosting,
+                subtitle: '',
+                children: [
+                  Text(
+                    AppTexts.aboutHostingDescription,
+                    style: const TextStyle(fontSize: 14, height: 1.4),
                   ),
                 ],
               ),

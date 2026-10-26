@@ -71,7 +71,8 @@ jobs:
         run: |
           flutter build web --release --wasm \
             --dart-define=USE_PROXY=true \
-            --dart-define=CARTO_API_KEY=${{ secrets.CARTO_API_KEY }}
+            --dart-define=CARTO_API_KEY=${{ secrets.CARTO_API_KEY }} \
+            --dart-define=FORCE_TABLET_LAYOUT=true
 
       - name: Web fájlok feltöltése FTP-n a szerverre
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5

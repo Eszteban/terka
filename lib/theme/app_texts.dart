@@ -65,14 +65,25 @@ class AppTexts {
       : '$appName - Fully Detailed Transport Database';
   static String version(String version) =>
       isHungarian ? 'Verzió: $version' : 'Version: $version';
-  static String get aboutCreatedBy => isHungarian
-      ? 'Készítette: Baranyai Brúnó "Esztebán" \n\nProbléma esetén írj ide: terka@eszteban.hu'
-      : 'Created by: Brúnó "Esztebán" Baranyai \n\nIn case of problems, write to: terka@eszteban.hu';
+  static String get aboutCreatedByAuthor => isHungarian
+      ? 'Készítette: Baranyai Brúnó "Esztebán"'
+      : 'Created by: Brúnó "Esztebán" Baranyai';
+  static String get aboutProblemContactPrefix => isHungarian
+      ? 'Probléma esetén írj ide: '
+      : 'In case of problems, write to: ';
+  static String get developerEmail => 'terka@eszteban.hu';
+  static String get aboutCreatedBy =>
+      '$aboutCreatedByAuthor\n\n$aboutProblemContactPrefix$developerEmail';
+  static String get aboutWebsite => 'Weboldal';
   static String get specialThanks => isHungarian
       ? 'Nagy-Pálóczi Regőnek - "Ismeretlen járművek típusainak azonosításában nyújtott segitségéért"'
       : 'To Regő Nagy-Pálóczi - "For his help in identifying unknown vehicle types"';
   static String get specialThanksTitle =>
       isHungarian ? 'Külön köszönet' : 'Special thanks';
+  static String get aboutHosting => isHungarian ? 'Hosztolás' : 'Hosting';
+  static String get aboutHostingDescription => isHungarian
+      ? 'A hosztolásért a Rakhoszt felel.'
+      : 'Hosting is provided by Rakhoszt.';
   static String get aboutDeveloper => isHungarian ? 'Fejlesztő' : 'Developer';
   static String get aboutContactDeveloper =>
       isHungarian ? 'Kapcsolat' : 'Contact';
