@@ -1,49 +1,106 @@
-name: Flutter APK Automatikus Release
+name: Flutter APK és Web Automatikus Release
 
-# Itt adjuk meg, hogy mi váltsa ki a folyamatot
 on:
   push:
     tags:
-      - 'v*' 
+      - 'v*'
 
 permissions:
-  contents: write 
+  contents: write
 
 jobs:
-  build:
-    name: Flutter APK Build és Feltöltés
-    runs-on: ubuntu-latest 
+  # -------------------------------------------------------------
+  # 1. JOB: Flutter APK fordítás (Android)
+  # -------------------------------------------------------------
+  build-apk:
+    name: Flutter APK Build
+    runs-on: ubuntu-latest
 
     steps:
-      # 1. Lépés: A forráskód letöltése a virtuális gépre
       - name: Forráskód letöltése
         uses: actions/checkout@v4
 
-      # 2. Lépés: A Java környezet beállítása (ez kell az Android fordításhoz)
       - name: Java SDK beállítása
         uses: actions/setup-java@v4
         with:
           distribution: 'zulu'
           java-version: '17'
 
-      # 3. Lépés: A Flutter környezet letöltése és beállítása
       - name: Flutter SDK beállítása
         uses: subosito/flutter-action@v2
         with:
-          channel: 'stable' # A stabil Flutter ágat használja
+          channel: 'stable'
 
-      # 4. Lépés: A projekthez szükséges csomagok letöltése
       - name: Függőségek letöltése
         run: flutter pub get
 
-      # 5. Lépés: Az APK legyártása Release (optimalizált) módban
       - name: APK buildelése
-        run: flutter build apk --release --dart-define=USE_PROXY=false --dart-define=CARTO_API_KEY=${{ secrets.CARTO_API_KEY }}
+        run: |
+          flutter build apk --release \
+            --dart-define=USE_PROXY=false \
+            --dart-define=CARTO_API_KEY=${{ secrets.CARTO_API_KEY }}
 
-      # 6. Lépés: A legenerált APK feltöltése a GitHub Releases-be
+      - name: APK mentése átmeneti artifactként
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 1
+
+  # -------------------------------------------------------------
+  # 2. JOB: Flutter Web fordítás és FTP deploy (Párhuzamosan fut)
+  # -------------------------------------------------------------
+  build-and-deploy-web:
+    name: Flutter Web Build és FTP Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Forráskód letöltése
+        uses: actions/checkout@v4
+
+      # Webre NEM kell Java SDK, így ez a job sokkal gyorsabban végez!
+      - name: Flutter SDK beállítása
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Függőségek letöltése
+        run: flutter pub get
+
+      - name: Web build generálása
+        run: |
+          flutter build web --release --wasm \
+            --dart-define=USE_PROXY=true \
+            --dart-define=CARTO_API_KEY=${{ secrets.CARTO_API_KEY }}
+
+      - name: Web fájlok feltöltése FTP-n a szerverre
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_WEB_USERNAME }}
+          password: ${{ secrets.FTP_WEB_PASSWORD }}
+          local-dir: ./build/web/
+          server-dir: ./
+          dangerous-clean-slate: false
+
+  # -------------------------------------------------------------
+  # 3. JOB: GitHub Release közzététele az elkészült APK-val
+  # -------------------------------------------------------------
+  create-release:
+    name: GitHub Release Létrehozása
+    needs: build-apk
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: APK letöltése az előző job artifactjaiból
+        uses: actions/download-artifact@v4
+        with:
+          name: flutter-apk
+          path: ./downloaded-apk
+
       - name: GitHub Release létrehozása és APK csatolása
         uses: softprops/action-gh-release@v2
         with:
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: ./downloaded-apk/app-release.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

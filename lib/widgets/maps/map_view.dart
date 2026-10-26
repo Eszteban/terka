@@ -452,7 +452,7 @@ class _MapViewState extends State<MapView> {
       return 1300;
     }
     if (zoom < _coachMinZoom) {
-      return 260;
+      return 400;
     }
     if (zoom < _localMinZoom) {
       return 700;
