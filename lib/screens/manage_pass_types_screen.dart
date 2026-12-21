@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/pass_type.dart';
 import '../repositories/pass_type_repository.dart';
@@ -22,7 +22,6 @@ class ManagePassTypesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = LayoutProvider.isDesktop(context, breakpoint: 600.0);
     return DesktopSidebarWrapper(
       backgroundAlpha: 1.0,
       child: Scaffold(

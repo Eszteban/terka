@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../utils/stop_details_utils.dart';
 import 'package:terka/theme/app_texts.dart';
 import 'line_badge.dart';

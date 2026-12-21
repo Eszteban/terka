@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -109,8 +109,6 @@ class _RouteDetailsViewState extends State<RouteDetailsView> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final todayDateString = _formatDateForActiveDates(StopDetailsUtils.budapestToday());
 
     return BlocConsumer<RouteDetailsCubit, RouteDetailsState>(

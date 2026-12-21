@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
-import '../../../repositories/transit_repository.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../../injection_container.dart';
 import '../../../models/trip_stop_quick_info.dart';
+import '../../../repositories/transit_repository.dart';
 import '../../../widgets/maps/route_map_data.dart';
-import '../../../widgets/line_badge.dart';
-import 'package:terka/theme/app_tokens.dart';
+import '../../../widgets/maps/stop_info_card.dart';
 
 class TripDetailsStopCard extends StatefulWidget {
   final RouteStopMarker stop;
@@ -96,74 +96,22 @@ class _TripDetailsStopCardState extends State<TripDetailsStopCard> {
     final stopName = _selectedStopQuickInfo?.stopName.trim().isNotEmpty == true
         ? _selectedStopQuickInfo!.stopName.trim()
         : widget.stop.label;
-    final lines = _selectedStopQuickInfo?.lines ?? const <TripStopQuickRoute>[];
 
-    return Material(
-      color: AppColors.transparent,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: stopId.isEmpty
-            ? null
-            : () {
-                widget.onOpenStopDetails(
-                  stopId: stopId,
-                  stopName: stopName,
-                  initialStopPoint: widget.stop.point,
-                );
-              },
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 300),
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.black.withValues(alpha: 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.stop.label,
-                textAlign: TextAlign.center,
-                softWrap: true,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              if (_isLoadingSelectedStopQuickInfo && stopId.isNotEmpty)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else if (lines.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: lines
-                      .map((l) => LineBadge(
-                            lineLabel: l.label,
-                            routeColor: l.backgroundColor,
-                            routeTextColor: l.textColor,
-                            useSpanFont: l.usesSpanFont,
-                          ))
-                      .toList(),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return StopInfoCard(
+      stopName: stopName,
+      lines: _selectedStopQuickInfo?.lines ?? const <TripStopQuickRoute>[],
+      upcomingDepartures: _selectedStopQuickInfo?.upcomingDepartures ??
+          const <TripStopQuickDeparture>[],
+      isLoading: _isLoadingSelectedStopQuickInfo && stopId.isNotEmpty,
+      onTap: stopId.isEmpty
+          ? null
+          : () {
+              widget.onOpenStopDetails(
+                stopId: stopId,
+                stopName: stopName,
+                initialStopPoint: widget.stop.point,
+              );
+            },
     );
   }
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../controllers/route_planner_cubit.dart';
@@ -57,6 +57,9 @@ class RoutePlanForm extends StatefulWidget {
   final Function(String? token, List<double>? coordinates)? onFromPlaceChanged;
   final Function(String? token, List<double>? coordinates)? onToPlaceChanged;
 
+  final bool useIconSubmitButton;
+  final String? initialToText;
+
   const RoutePlanForm({
     super.key,
     required this.fromController,
@@ -80,6 +83,8 @@ class RoutePlanForm extends StatefulWidget {
     this.autofocusFrom = false,
     this.onFromPlaceChanged,
     this.onToPlaceChanged,
+    this.useIconSubmitButton = false,
+    this.initialToText,
   });
 
   @override
@@ -144,6 +149,8 @@ class _RoutePlanFormState extends State<RoutePlanForm>
       widget.toController.text = _selectedToPlaceToken!.split('::').first;
     } else if (_selectedToPlaceToken != null) {
       widget.toController.text = _selectedToPlaceToken!;
+    } else if (widget.initialToText != null && widget.initialToText!.isNotEmpty) {
+      widget.toController.text = widget.initialToText!;
     }
 
     _selectedFromCoordinates = widget.initialFromCoordinates;
@@ -783,42 +790,109 @@ class _RoutePlanFormState extends State<RoutePlanForm>
                         )
                       : const SizedBox.shrink(),
                 ),
-                const SizedBox(height: AppSpacing.xl),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _isLoadingPlan ? null : _submitPlanSearch,
-                    icon: const Icon(Icons.search),
-                    label: Text(AppTexts.formSearch),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(
-                        AppSpacing.touchTarget,
-                        AppSpacing.touchTarget,
+                if (widget.useIconSubmitButton) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _showAdvancedFields = !_showAdvancedFields;
+                              });
+                            },
+                            icon: Icon(
+                              _showAdvancedFields
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
+                            ),
+                            label: Text(
+                              _showAdvancedFields
+                                  ? AppTexts.formHideAdvanced
+                                  : AppTexts.formShowAdvanced,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Tooltip(
+                        message: AppTexts.formSearch,
+                        child: Material(
+                          color: _isLoadingPlan
+                              ? colorScheme.primary.withValues(alpha: 0.65)
+                              : colorScheme.primary,
+                          elevation: 4,
+                          shadowColor: colorScheme.primary.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            key: const Key('route_plan_icon_submit'),
+                            onTap: _isLoadingPlan ? null : _submitPlanSearch,
+                            child: SizedBox(
+                              width: 56,
+                              height: 52,
+                              child: Center(
+                                child: _isLoadingPlan
+                                    ? SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.4,
+                                          color: colorScheme.onPrimary,
+                                        ),
+                                      )
+                                    : Icon(
+                                        Icons.directions_rounded,
+                                        color: colorScheme.onPrimary,
+                                        size: 24,
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _isLoadingPlan ? null : _submitPlanSearch,
+                      icon: const Icon(Icons.search),
+                      label: Text(AppTexts.formSearch),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(
+                          AppSpacing.touchTarget,
+                          AppSpacing.touchTarget,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        _showAdvancedFields = !_showAdvancedFields;
-                      });
-                    },
-                    icon: Icon(
-                      _showAdvancedFields
-                          ? Icons.expand_less
-                          : Icons.expand_more,
-                    ),
-                    label: Text(
-                      _showAdvancedFields
-                          ? AppTexts.formHideAdvanced
-                          : AppTexts.formShowAdvanced,
+                  const SizedBox(height: AppSpacing.xl),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _showAdvancedFields = !_showAdvancedFields;
+                        });
+                      },
+                      icon: Icon(
+                        _showAdvancedFields
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                      ),
+                      label: Text(
+                        _showAdvancedFields
+                            ? AppTexts.formHideAdvanced
+                            : AppTexts.formShowAdvanced,
+                      ),
                     ),
                   ),
-                ),
+                ],
                 AnimatedSize(
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeInOut,

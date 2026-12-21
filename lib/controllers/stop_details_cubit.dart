@@ -164,8 +164,13 @@ class StopDetailsCubit extends Cubit<StopDetailsState> {
       final stop = (state as StopDetailsLoaded).stop;
       final lat = StopDetailsUtils.asNum(stop['lat'])?.toDouble();
       final lon = StopDetailsUtils.asNum(stop['lon'])?.toDouble();
+      final bearing = StopDetailsUtils.asNum(stop['bearing'])?.toDouble();
       if (lat != null && lon != null) {
-        _mapCubit?.setStopHighlight(LatLng(lat, lon), stop['name']?.toString() ?? stopId);
+        _mapCubit?.setStopHighlight(
+          LatLng(lat, lon),
+          stop['name']?.toString() ?? stopId,
+          bearing: bearing,
+        );
       }
     } else {
       _loadData();
@@ -285,8 +290,13 @@ class StopDetailsCubit extends Cubit<StopDetailsState> {
 
       final lat = StopDetailsUtils.asNum(stop['lat'])?.toDouble();
       final lon = StopDetailsUtils.asNum(stop['lon'])?.toDouble();
+      final bearing = StopDetailsUtils.asNum(stop['bearing'])?.toDouble();
       if (lat != null && lon != null) {
-        _mapCubit?.setStopHighlight(LatLng(lat, lon), stop['name']?.toString() ?? stopId);
+        _mapCubit?.setStopHighlight(
+          LatLng(lat, lon),
+          stop['name']?.toString() ?? stopId,
+          bearing: bearing,
+        );
       }
 
       emit(StopDetailsLoaded(

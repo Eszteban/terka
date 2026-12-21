@@ -47,31 +47,3 @@ class _MapStopData {
     this.bearing,
   });
 }
-
-class _StopQuickInfo {
-  final String stopName;
-  final int lineCount;
-  final List<_StopQuickRoute> lines;
-
-  const _StopQuickInfo({
-    required this.stopName,
-    required this.lineCount,
-    required this.lines,
-  });
-}
-
-class _StopQuickRoute {
-  final String id;
-  final String label;
-  final bool usesSpanFont;
-  final Color backgroundColor;
-  final Color textColor;
-
-  const _StopQuickRoute({
-    required this.id,
-    required this.label,
-    required this.usesSpanFont,
-    required this.backgroundColor,
-    required this.textColor,
-  });
-}

@@ -44,9 +44,15 @@ class TransitApiService {
     required String stopId,
     Duration timeout = const Duration(seconds: 10),
   }) async {
+    final nowSeconds = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
     final response = await _graphqlClient.execute(
       query: stopQuickInfoQuery,
-      variables: {'stopId': stopId},
+      variables: {
+        'stopId': stopId,
+        'startTime': nowSeconds,
+        'timeRange': const Duration(hours: 2).inSeconds,
+        'number': 5,
+      },
       timeout: timeout,
     );
     if (!response.isSuccess || response.json == null) {

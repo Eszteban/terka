@@ -1,7 +1,7 @@
 name: terka
 description: "Egy alkalmazás adathalászatra a MÁV szervereiről."
 publish_to: 'none'
-version: 26.44.0-f+264400
+version: 26.51.0-f+265100
 
 environment:
   sdk: ^3.11.0
@@ -9,6 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  material_ui: ^1.14.0
   flutter_map: ^8.3.1
   latlong2: ^0.10.1
   http: ^1.2.2

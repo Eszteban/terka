@@ -1,7 +1,8 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../utils/stop_details_utils.dart';
+import '../../../widgets/maps/map_view.dart';
 import '../../../widgets/maps/plan_map_view.dart';
 import '../../../widgets/maps/route_map_data.dart';
 import 'package:terka/theme/app_texts.dart';
@@ -66,6 +67,8 @@ class StopDetailsMobileSheet extends StatefulWidget {
 
 class _StopDetailsMobileSheetState extends State<StopDetailsMobileSheet> {
   int _mobileSelectedTabIndex = 1;
+  late final double _stopZoom =
+      MapView.lastCameraZoom ?? StopDetailsMobileSheet._mobileStopFocusZoom;
 
   bool _isSameDate(DateTime a, DateTime b) {
     return StopDetailsUtils.isSameBudapestDay(a, b);
@@ -121,7 +124,8 @@ class _StopDetailsMobileSheetState extends State<StopDetailsMobileSheet> {
               48,
               controlsBottomInset + 120,
             ),
-            singlePointZoom: StopDetailsMobileSheet._mobileStopFocusZoom,
+            initialZoom: _stopZoom,
+            singlePointZoom: _stopZoom,
             showStopLabels: false,
             useBaseMapStopIcon: true,
           ),

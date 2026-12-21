@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:terka/screens/route_details/widgets/route_trip_card.dart';
 import 'package:terka/theme/app_texts.dart';

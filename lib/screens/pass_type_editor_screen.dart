@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/pass_type.dart';
 import '../models/ticket_options.dart';
@@ -9,7 +9,6 @@ import 'package:terka/theme/app_tokens.dart';
 import 'package:terka/theme/app_texts.dart';
 import '../widgets/layout/screen_header.dart';
 import '../widgets/layout/desktop_sidebar_wrapper.dart';
-import '../utils/layout_provider.dart';
 
 class PassTypeEditorScreen extends StatelessWidget {
   final PassType? passType;
@@ -25,7 +24,6 @@ class PassTypeEditorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = LayoutProvider.isDesktop(context, breakpoint: 600.0);
     return DesktopSidebarWrapper(
       backgroundAlpha: 1.0,
       child: Scaffold(

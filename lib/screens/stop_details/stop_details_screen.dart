@@ -1,21 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_router.dart';
-import '../../injection_container.dart';
 import '../../controllers/stop_details_cubit.dart';
 import '../../utils/stop_details_utils.dart';
 import '../../widgets/layout/desktop_sidebar_wrapper.dart';
 import '../../widgets/layout/screen_header.dart';
 import 'package:terka/theme/app_texts.dart';
-import '../../utils/adaptive_dialog_utils.dart';
 import '../../utils/layout_provider.dart';
 
 import 'widgets/stop_details_mobile_sheet.dart';
 import 'widgets/stop_details_tabs.dart';
-import 'package:terka/theme/app_tokens.dart';
 
 class StopDetailsScreen extends StatelessWidget {
   static const double desktopBreakpoint = 600;

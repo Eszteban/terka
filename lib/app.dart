@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/router/app_router.dart';
-import 'screens/main/main_screen.dart';
 import 'package:terka/theme/app_tokens.dart';
 import 'package:terka/theme/terka_semantic_colors.dart';
 import 'utils/layout_provider.dart';

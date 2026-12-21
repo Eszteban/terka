@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../maps/route_map_data.dart';
@@ -390,10 +390,14 @@ class _RoutePlannerResultsViewState extends State<RoutePlannerResultsView> {
       }
     }
 
+    final listPadding = !widget.desktopInlineMapMode
+        ? EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 96)
+        : EdgeInsets.zero;
+
     if (itineraries.isEmpty) {
       return ListView(
         shrinkWrap: true,
-        padding: EdgeInsets.zero,
+        padding: listPadding,
         children: [
           if (widget.fromController != null && widget.toController != null) ...[
             _buildCollapsibleFormPanel(context),
@@ -423,7 +427,7 @@ class _RoutePlannerResultsViewState extends State<RoutePlannerResultsView> {
 
     return ListView.builder(
       shrinkWrap: true,
-      padding: EdgeInsets.zero,
+      padding: listPadding,
       itemCount: itemCount,
       itemBuilder: (context, index) {
         if (index == 0) {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:terka/theme/app_texts.dart';
 import 'package:terka/theme/app_tokens.dart';
@@ -6,7 +6,7 @@ import '../../../widgets/maps/map_view.dart';
 import '../../../widgets/maps/route_map_data.dart';
 import '../../../widgets/tables/route_planner_results_view.dart';
 import '../../../widgets/forms/autocomplete_search_field.dart';
-import 'main_desktop_search_overlay.dart';
+import 'unified_search_overlay.dart';
 
 class TerkaTabletLayout extends StatefulWidget {
   final bool showMap;
@@ -205,7 +205,7 @@ class _TerkaTabletLayoutState extends State<TerkaTabletLayout> {
               Positioned(
                 top: MediaQuery.of(context).viewPadding.top + 88.0,
                 left: 16.0,
-                child: MainDesktopSearchOverlay(
+                child: UnifiedSearchOverlay(
                   onSuggestionSelected: widget.onSearchSuggestionSelected!,
                   width: panelWidth - 16.0,
                 ),

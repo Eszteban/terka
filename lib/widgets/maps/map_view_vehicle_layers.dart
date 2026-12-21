@@ -50,9 +50,15 @@ extension _MapViewVehicleLayers on _MapViewState {
         final vehicleRoute = plainTextFromHtml(v.routeShortName).trim().toLowerCase();
         return vehicleRoute == targetRouteName;
       }).toList();
+    } else {
+      vehiclesList = _vehicleMarkers
+          .where((v) => isModeEnabled(v.mode, _enabledVehicleCategories))
+          .toList();
     }
 
     if (vehiclesList.isNotEmpty) {
+      final boxSize =
+          _showVehicleModeIcons ? MapVehicleDot.markerBoxSize : MapVehicleDot.size;
       layers.add(
         MarkerLayer(
           markers: vehiclesList
@@ -60,8 +66,8 @@ extension _MapViewVehicleLayers on _MapViewState {
               .map(
                 (vehicle) => Marker(
                   point: vehicle.point,
-                  width: 24,
-                  height: 24,
+                  width: boxSize,
+                  height: boxSize,
                   alignment: Alignment.center,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -82,40 +88,30 @@ extension _MapViewVehicleLayers on _MapViewState {
     final layers = <Widget>[];
     if (_selectedStopMarkerId == null) return layers;
 
+    final accentColor = Theme.of(context).colorScheme.primary;
+    final safePadding = _popupSafeAreaPadding(context);
+
     // Check in nearbyStops
-    final selectedNearby = _nearbyStops.where((s) => s.stopId == _selectedStopMarkerId).toList();
+    final selectedNearby =
+        _nearbyStops.where((s) => s.stopId == _selectedStopMarkerId).toList();
     if (selectedNearby.isNotEmpty) {
       final stop = selectedNearby.first;
       layers.add(
-        MarkerLayer(
-          markers: [
-            Marker(
-              key: ValueKey('selected_${stop.stopId}'),
-              point: stop.point,
-              width: 320,
-              height: 220,
-              alignment: Alignment.center,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Positioned(
-                    bottom: 115,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _consumeNextMapTapClose,
-                      child: _buildStopInfoCard(stop),
-                    ),
-                  ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _toggleStopLabel(stop),
-                    child: _buildMapStopDot(stop.bearing),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        MapPopupOverlayLayer(
+          key: ValueKey('selected_${stop.stopId}'),
+          anchorPoint: stop.point,
+          auraRadius: 18.0,
+          accentColor: accentColor,
+          dotHitSize: 38.0,
+          safeAreaPadding: safePadding,
+          dotWidget: _buildMapStopDot(stop.bearing, isSelected: true),
+          content: _buildStopInfoCard(stop),
+          onConsumeMapTap: _consumeNextMapTapClose,
+          onDotTap: () => _toggleStopLabel(stop),
+          onRecenterRequested: () => _recenterOnPopup(
+            stop.point,
+            isVehicle: false,
+          ),
         ),
       );
       return layers;
@@ -123,35 +119,27 @@ extension _MapViewVehicleLayers on _MapViewState {
 
     // Check in routeData stops
     if (routeData != null) {
-      final selectedRouteStops = routeData.stops.where((s) => s.stopId == _selectedStopMarkerId).toList();
+      final selectedRouteStops = routeData.stops
+          .where((s) => s.stopId == _selectedStopMarkerId)
+          .toList();
       if (selectedRouteStops.isNotEmpty) {
         final stop = selectedRouteStops.first;
         layers.add(
-          MarkerLayer(
-            markers: [
-              Marker(
-                key: ValueKey('selected_route_${stop.stopId}'),
-                point: stop.point,
-                width: 320,
-                height: 220,
-                alignment: Alignment.center,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.center,
-                  children: [
-                    Positioned(
-                      bottom: 115,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _consumeNextMapTapClose,
-                        child: _buildRouteStopInfoCard(stop),
-                      ),
-                    ),
-                    _buildMapStopDot(stop.bearing),
-                  ],
-                ),
-              ),
-            ],
+          MapPopupOverlayLayer(
+            key: ValueKey('selected_route_${stop.stopId}'),
+            anchorPoint: stop.point,
+            auraRadius: 18.0,
+            accentColor: accentColor,
+            dotHitSize: 38.0,
+            safeAreaPadding: safePadding,
+            dotWidget: _buildMapStopDot(stop.bearing, isSelected: true),
+            content: _buildRouteStopInfoCard(stop),
+            onConsumeMapTap: _consumeNextMapTapClose,
+            onDotTap: () => _toggleRouteStopLabel(stop),
+            onRecenterRequested: () => _recenterOnPopup(
+              stop.point,
+              isVehicle: false,
+            ),
           ),
         );
       }
@@ -164,39 +152,29 @@ extension _MapViewVehicleLayers on _MapViewState {
     final layers = <Widget>[];
     if (_selectedVehicleMarkerId == null) return layers;
 
-    final selectedVehicles = _vehicleMarkers.where((v) => v.markerId == _selectedVehicleMarkerId).toList();
+    final selectedVehicles = _vehicleMarkers
+        .where((v) => v.markerId == _selectedVehicleMarkerId)
+        .toList();
     if (selectedVehicles.isNotEmpty) {
       final vehicle = selectedVehicles.first;
       layers.add(
-        MarkerLayer(
-          markers: [
-            Marker(
-              key: ValueKey('selected_veh_${vehicle.markerId}'),
-              point: vehicle.point,
-              width: 320,
-              height: 380,
-              alignment: Alignment.center,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Positioned(
-                    bottom: 200,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _consumeNextMapTapClose,
-                      child: _buildVehicleInfoCard(vehicle),
-                    ),
-                  ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _toggleVehicleLabel(vehicle.markerId),
-                    child: _buildVehicleDot(vehicle),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        MapPopupOverlayLayer(
+          key: ValueKey('selected_veh_${vehicle.markerId}'),
+          anchorPoint: vehicle.point,
+          auraRadius: 24.0,
+          accentColor: vehicle.markerColor,
+          dotHitSize: _showVehicleModeIcons
+              ? MapVehicleDot.markerBoxSize
+              : MapVehicleDot.size,
+          safeAreaPadding: _popupSafeAreaPadding(context),
+          dotWidget: _buildVehicleDot(vehicle, isSelected: true),
+          content: _buildVehicleInfoCard(vehicle),
+          onConsumeMapTap: _consumeNextMapTapClose,
+          onDotTap: () => _toggleVehicleLabel(vehicle.markerId),
+          onRecenterRequested: () => _recenterOnPopup(
+            vehicle.point,
+            isVehicle: true,
+          ),
         ),
       );
     }

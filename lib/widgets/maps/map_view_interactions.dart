@@ -2,11 +2,33 @@ part of 'map_view.dart';
 
 extension _MapViewInteractions on _MapViewState {
   void _handleMapInteraction(TapPosition tapPosition, LatLng point) async {
-    context.read<MapCubit>().setSearchHighlight(point, null);
-
     if (widget.onPlanRouteFromMap == null) return;
-    
-    final defaultName = AppTexts.isHungarian ? 'Kijelölt hely' : 'Selected location';
+
+    context.read<MapCubit>().clearSearchHighlight();
+
+    final requestId = ++_contextMenuRequestNonce;
+    refreshState(() {
+      _selectedVehicleMarkerId = null;
+      _selectedStopMarkerId = null;
+      _selectedStopQuickInfo = null;
+      _isLoadingSelectedStopQuickInfo = false;
+      _isRouteVehicleLabelVisible = false;
+      _contextMenuPoint = point;
+      _contextMenuName = null;
+      _isLoadingContextMenuName = true;
+    });
+
+    if (_isMapReady) {
+      final currentZoom = _mapController.camera.zoom;
+      _animateCameraTo(
+        point,
+        targetZoom: currentZoom < 15 ? 15 : currentZoom,
+        duration: const Duration(milliseconds: 380),
+      );
+    }
+
+    final defaultName =
+        AppTexts.isHungarian ? 'Kijelölt hely' : 'Selected location';
     String finalName = defaultName;
     try {
       final baseUri = Uri.parse(photonReverseApiUrl);
@@ -16,190 +38,36 @@ extension _MapViewInteractions on _MapViewState {
         'lon': point.longitude.toString(),
         'lang': AppTexts.isHungarian ? 'hu' : 'en',
       });
-      final response = await http.get(uri).timeout(const Duration(milliseconds: 1200));
+      final response =
+          await http.get(uri).timeout(const Duration(milliseconds: 1200));
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
-        if (body is Map && body['features'] is List && (body['features'] as List).isNotEmpty) {
-           final firstFeature = body['features'][0];
-           if (firstFeature is Map && firstFeature['properties'] is Map) {
-              final formatted = _formatReversePhotonName(firstFeature['properties'].cast<String, dynamic>());
-              if (formatted.isNotEmpty) {
-                 finalName = formatted;
-                 if (mounted) {
-                   context.read<MapCubit>().setSearchHighlight(point, null);
-                 }
-              }
-           }
+        if (body is Map &&
+            body['features'] is List &&
+            (body['features'] as List).isNotEmpty) {
+          final firstFeature = body['features'][0];
+          if (firstFeature is Map && firstFeature['properties'] is Map) {
+            final formatted = _formatReversePhotonName(
+              firstFeature['properties'].cast<String, dynamic>(),
+            );
+            if (formatted.isNotEmpty) {
+              finalName = formatted;
+            }
+          }
         }
       }
     } catch (_) {}
 
-    if (!mounted) return;
-    
-    if (LayoutProvider.isDesktop(context)) {
-      await _showDesktopContextMenu(tapPosition.global, point, finalName);
-    } else {
-      await _showMobileBottomSheet(point, finalName);
+    if (!mounted ||
+        requestId != _contextMenuRequestNonce ||
+        _contextMenuPoint != point) {
+      return;
     }
-    
-    if (mounted) {
-      context.read<MapCubit>().clearSearchHighlight();
-    }
-  }
 
-  Future<void> _showDesktopContextMenu(Offset globalPosition, LatLng point, String name) async {
-    final colorScheme = Theme.of(context).colorScheme;
-    await showMenu(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        globalPosition.dx,
-        globalPosition.dy,
-        globalPosition.dx,
-        globalPosition.dy,
-      ),
-      items: <PopupMenuEntry<dynamic>>[
-        PopupMenuItem(
-          enabled: false,
-          child: Text(
-            name,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          onTap: () {
-            widget.onPlanRouteFromMap?.call(name, point, false);
-          },
-          child: Row(
-            children: [
-              Icon(Icons.trip_origin, color: colorScheme.primary),
-              const SizedBox(width: AppSpacing.sm),
-              Text(AppTexts.isHungarian ? 'Tervezés innen' : 'Plan from here'),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          onTap: () {
-            widget.onPlanRouteFromMap?.call(name, point, true);
-          },
-          child: Row(
-            children: [
-              Icon(Icons.place, color: colorScheme.primary),
-              const SizedBox(width: AppSpacing.sm),
-              Text(AppTexts.isHungarian ? 'Tervezés ide' : 'Plan here'),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _showMobileBottomSheet(LatLng point, String name) async {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    await showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.transparent,
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: colorScheme.surface.withValues(alpha: 0.95),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            border: isDark ? Border.all(color: AppColors.white.withValues(alpha: 0.08)) : null,
-            boxShadow: isDark
-                ? []
-                : [
-                    BoxShadow(
-                      color: AppColors.black.withValues(alpha: 0.03),
-                      blurRadius: 10,
-                      offset: const Offset(0, -4),
-                    ),
-                  ],
-          ),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.place, color: colorScheme.primary, size: 24),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
-                            style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          widget.onPlanRouteFromMap?.call(name, point, false);
-                        },
-                        icon: const Icon(Icons.trip_origin),
-                        label: Text(AppTexts.isHungarian ? 'Tervezés innen' : 'Plan from here'),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          widget.onPlanRouteFromMap?.call(name, point, true);
-                        },
-                        icon: const Icon(Icons.directions),
-                        label: Text(AppTexts.isHungarian ? 'Tervezés ide' : 'Plan here'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+    refreshState(() {
+      _contextMenuName = finalName;
+      _isLoadingContextMenuName = false;
+    });
   }
 
   Future<void> _refreshVehiclesForVisibleBounds() async {
@@ -208,10 +76,14 @@ extension _MapViewInteractions on _MapViewState {
     }
 
     if (widget.hideGeneralStopsAndVehicles) {
-      if (_vehicleMarkers.isNotEmpty || _nearbyStops.isNotEmpty) {
+      _vehicleRequestNonce++;
+      if (_vehicleMarkers.isNotEmpty ||
+          _nearbyStops.isNotEmpty ||
+          _isLoadingVehicles) {
         refreshState(() {
           _vehicleMarkers = const [];
           _nearbyStops = const [];
+          _isLoadingVehicles = false;
         });
       }
       return;
@@ -222,7 +94,7 @@ extension _MapViewInteractions on _MapViewState {
     final modes = _modesForZoom(camera.zoom);
     final shouldLoadStops = camera.zoom >= _MapViewState._stopMinZoom;
     final maxStops = _maxStopsForZoom(camera.zoom);
-    if (modes.isEmpty) {
+    if (modes.isEmpty && !shouldLoadStops) {
       if (mounted) {
         refreshState(() {
           _vehicleMarkers = const [];
@@ -240,84 +112,66 @@ extension _MapViewInteractions on _MapViewState {
     }
 
     try {
-      final modesLiteral = modes.join(',');
-      final response = await _graphqlClient.execute(
-        query: buildVehiclePositionsQuery(modesLiteral),
-        variables: {
-          'swLat': bounds.south,
-          'swLon': bounds.west,
-          'neLat': bounds.north,
-          'neLon': bounds.east,
-        },
-        timeout: const Duration(seconds: 10),
-      );
-
-      if (requestId != _vehicleRequestNonce) {
-        return;
-      }
-
-      if (!response.isSuccess) {
-        if (mounted) {
-          refreshState(() {
-            _vehicleMarkers = const [];
-          });
-        }
-        return;
-      }
-
-      final decoded = response.json;
-      if (decoded == null) {
-        return;
-      }
-
-      final dynamic list = decoded['data']?['vehiclePositions'];
-      if (list is! List) {
-        if (mounted) {
-          refreshState(() {
-            _vehicleMarkers = const [];
-          });
-        }
-        return;
-      }
-
       final markers = <_VehicleMarkerData>[];
-      final maxVehicles = _maxVehiclesForZoom(camera.zoom);
-      for (final item in list) {
-        if (markers.length >= maxVehicles) {
-          break;
-        }
-        if (item is! Map) {
-          continue;
-        }
-
-        final latValue = item['lat'];
-        final lonValue = item['lon'];
-        if (latValue is! num || lonValue is! num) {
-          continue;
-        }
-
-        final trip = item['trip'];
-        final route = trip is Map ? trip['route'] : null;
-        final mode = route is Map && route['mode'] is String
-            ? route['mode'] as String
-            : 'UNKNOWN';
-
-        final rawServiceLabel = item['label'] is String
-            ? item['label'] as String
-            : (item['uicCode']?.toString() ?? AppTexts.unknown);
-        final serviceLabel = _plainTextFromHtml(
-          item['label'] is String
-              ? item['label'] as String
-              : (item['uicCode']?.toString() ?? AppTexts.unknown),
-        );
-        final uicLabel = _plainTextFromHtml(
-          item['uicCode'] is String
-              ? item['uicCode'] as String
-              : (item['vehicleId']?.toString() ?? AppTexts.unknown),
+      if (modes.isNotEmpty) {
+        final modesLiteral = modes.join(',');
+        final response = await _graphqlClient.execute(
+          query: buildVehiclePositionsQuery(modesLiteral),
+          variables: {
+            'swLat': bounds.south,
+            'swLon': bounds.west,
+            'neLat': bounds.north,
+            'neLon': bounds.east,
+          },
+          timeout: const Duration(seconds: 10),
         );
 
-        final serviceLabelUsesSpanFont = _containsSpanMarkup(rawServiceLabel);
-        final headingDegrees = item['heading'] is num
+        if (requestId != _vehicleRequestNonce) {
+          return;
+        }
+
+        final dynamic list = response.isSuccess
+            ? response.json?['data']?['vehiclePositions']
+            : null;
+        if (list is List) {
+          final maxVehicles = _maxVehiclesForZoom(camera.zoom);
+          for (final item in list) {
+            if (markers.length >= maxVehicles) {
+              break;
+            }
+            if (item is! Map) {
+              continue;
+            }
+
+            final latValue = item['lat'];
+            final lonValue = item['lon'];
+            if (latValue is! num || lonValue is! num) {
+              continue;
+            }
+
+            final trip = item['trip'];
+            final route = trip is Map ? trip['route'] : null;
+            final mode = route is Map && route['mode'] is String
+                ? route['mode'] as String
+                : 'UNKNOWN';
+
+            final rawServiceLabel = item['label'] is String
+                ? item['label'] as String
+                : (item['uicCode']?.toString() ?? AppTexts.unknown);
+            final serviceLabel = _plainTextFromHtml(
+              item['label'] is String
+                  ? item['label'] as String
+                  : (item['uicCode']?.toString() ?? AppTexts.unknown),
+            );
+            final uicLabel = _plainTextFromHtml(
+              item['uicCode'] is String
+                  ? item['uicCode'] as String
+                  : (item['vehicleId']?.toString() ?? AppTexts.unknown),
+            );
+
+            final serviceLabelUsesSpanFont =
+                _containsSpanMarkup(rawServiceLabel);
+            final headingDegrees = item['heading'] is num
             ? (item['heading'] as num).toDouble()
             : 0.0;
 
@@ -370,6 +224,8 @@ extension _MapViewInteractions on _MapViewState {
                 : item.cast<String, dynamic>(),
           ),
         );
+      }
+        }
       }
 
       var stops = <_MapStopData>[];
@@ -547,17 +403,32 @@ extension _MapViewInteractions on _MapViewState {
   void _toggleVehicleLabel(String markerId) {
     debugPrint('[Map Debug] Vehicle clicked/toggled: ID=$markerId');
     _consumeNextMapTapClose();
+    final isOpening = _selectedVehicleMarkerId != markerId;
     refreshState(() {
       _selectedStopMarkerId = null;
       _selectedStopQuickInfo = null;
       _isLoadingSelectedStopQuickInfo = false;
       _isRouteVehicleLabelVisible = false;
-      if (_selectedVehicleMarkerId == markerId) {
+      _contextMenuPoint = null;
+      _contextMenuName = null;
+      _isLoadingContextMenuName = false;
+      if (!isOpening) {
         _selectedVehicleMarkerId = null;
       } else {
         _selectedVehicleMarkerId = markerId;
       }
     });
+    if (isOpening) {
+      final matches = _vehicleMarkers.where((v) => v.markerId == markerId);
+      if (matches.isNotEmpty) {
+        final targetPoint = matches.first.point;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _nudgeCameraForPopup(targetPoint, isVehicle: true);
+          }
+        });
+      }
+    }
   }
 
   void _toggleStopLabel(_MapStopData stop) {
@@ -567,6 +438,9 @@ extension _MapViewInteractions on _MapViewState {
     refreshState(() {
       _selectedVehicleMarkerId = null;
       _isRouteVehicleLabelVisible = false;
+      _contextMenuPoint = null;
+      _contextMenuName = null;
+      _isLoadingContextMenuName = false;
       if (isSame) {
         _selectedStopMarkerId = null;
         _selectedStopQuickInfo = null;
@@ -579,6 +453,11 @@ extension _MapViewInteractions on _MapViewState {
     });
 
     if (!isSame) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _nudgeCameraForPopup(stop.point, isVehicle: false);
+        }
+      });
       _loadSelectedStopQuickInfo(stop.stopId, fallbackName: stop.name);
     }
   }
@@ -588,9 +467,15 @@ extension _MapViewInteractions on _MapViewState {
     required String fallbackName,
   }) async {
     try {
+      final nowSeconds = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
       final response = await _graphqlClient.execute(
         query: stopQuickInfoQuery,
-        variables: {'stopId': stopId},
+        variables: {
+          'stopId': stopId,
+          'startTime': nowSeconds,
+          'timeRange': const Duration(hours: 2).inSeconds,
+          'number': 5,
+        },
         timeout: const Duration(seconds: 10),
       );
 
@@ -598,86 +483,28 @@ extension _MapViewInteractions on _MapViewState {
         return;
       }
 
-      if (!response.isSuccess) {
-        refreshState(() {
-          _isLoadingSelectedStopQuickInfo = false;
-          _selectedStopQuickInfo = _StopQuickInfo(
-            stopName: fallbackName,
-            lineCount: 0,
-            lines: const [],
-          );
-        });
-        return;
-      }
-
-      final decoded = response.json;
-      if (decoded == null) {
-        refreshState(() {
-          _isLoadingSelectedStopQuickInfo = false;
-          _selectedStopQuickInfo = _StopQuickInfo(
-            stopName: fallbackName,
-            lineCount: 0,
-            lines: const [],
-          );
-        });
-        return;
-      }
-
-      final stop = decoded['data']?['stop'];
+      final stop = response.isSuccess ? response.json?['data']?['stop'] : null;
       if (stop is! Map) {
         refreshState(() {
           _isLoadingSelectedStopQuickInfo = false;
-          _selectedStopQuickInfo = _StopQuickInfo(
+          _selectedStopQuickInfo = TripStopQuickInfo(
+            stopId: stopId,
             stopName: fallbackName,
-            lineCount: 0,
             lines: const [],
           );
         });
         return;
       }
 
-      final routes = stop['routes'];
-      final routeMap = <String, _StopQuickRoute>{};
-      if (routes is List) {
-        for (final route in routes) {
-          if (route is Map && route['gtfsId'] != null) {
-            final id = route['gtfsId'].toString().trim();
-            if (id.isNotEmpty) {
-              final rawLabel = route['shortName']?.toString() ?? '';
-              final label = _plainTextFromHtml(rawLabel).trim();
-              if (label.isEmpty) {
-                continue;
-              }
-              final rawColor = route['color']?.toString() ?? '0A84FF';
-              final rawTextColor = route['textColor']?.toString() ?? 'FFFFFF';
-              routeMap[id] = _StopQuickRoute(
-                id: id,
-                label: label,
-                usesSpanFont: _containsSpanMarkup(rawLabel),
-                backgroundColor: _parseRouteColor(rawColor, mode: 'BUS'),
-                textColor: _parseTextColor(rawTextColor),
-              );
-            }
-          }
-        }
-      }
-
-      final lines = routeMap.values.toList()
-        ..sort((a, b) => a.label.compareTo(b.label));
-
-      final stopName = _plainTextFromHtml(
-        stop['name']?.toString().trim().isNotEmpty == true
-            ? stop['name'].toString()
-            : fallbackName,
+      final parsed = TripStopQuickInfo.fromGraphqlStopMap(
+        stop,
+        stopId: stopId,
+        fallbackName: fallbackName,
       );
 
       refreshState(() {
         _isLoadingSelectedStopQuickInfo = false;
-        _selectedStopQuickInfo = _StopQuickInfo(
-          stopName: stopName,
-          lineCount: lines.length,
-          lines: lines,
-        );
+        _selectedStopQuickInfo = parsed;
       });
     } catch (_) {
       if (!mounted || _selectedStopMarkerId != stopId) {
@@ -685,9 +512,9 @@ extension _MapViewInteractions on _MapViewState {
       }
       refreshState(() {
         _isLoadingSelectedStopQuickInfo = false;
-        _selectedStopQuickInfo = _StopQuickInfo(
+        _selectedStopQuickInfo = TripStopQuickInfo(
+          stopId: stopId,
           stopName: fallbackName,
-          lineCount: 0,
           lines: const [],
         );
       });
@@ -780,6 +607,9 @@ extension _MapViewInteractions on _MapViewState {
     refreshState(() {
       _selectedVehicleMarkerId = null;
       _isRouteVehicleLabelVisible = false;
+      _contextMenuPoint = null;
+      _contextMenuName = null;
+      _isLoadingContextMenuName = false;
       if (isSame) {
         _selectedStopMarkerId = null;
         _selectedStopQuickInfo = null;
@@ -791,8 +621,15 @@ extension _MapViewInteractions on _MapViewState {
       }
     });
 
-    if (!isSame && stop.stopId != null) {
-      _loadSelectedStopQuickInfo(stop.stopId!, fallbackName: stop.label);
+    if (!isSame) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _nudgeCameraForPopup(stop.point, isVehicle: false);
+        }
+      });
+      if (stop.stopId != null) {
+        _loadSelectedStopQuickInfo(stop.stopId!, fallbackName: stop.label);
+      }
     }
   }
 

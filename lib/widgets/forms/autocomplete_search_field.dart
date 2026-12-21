@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:terka/theme/app_texts.dart';
 import 'package:terka/theme/app_tokens.dart';
 import '../../injection_container.dart';
@@ -383,7 +383,7 @@ class _AutocompleteSearchFieldState extends State<AutocompleteSearchField> {
 
     // Default stops and addresses tile
     final subtitleText = entry.type == SuggestionType.stop
-        ? (AppTexts.isHungarian ? 'Megálló' : 'Cím')
+        ? (AppTexts.isHungarian ? 'Megálló' : 'Stop')
         : (AppTexts.isHungarian ? 'Cím' : 'Address');
 
     Widget leadingWidget;

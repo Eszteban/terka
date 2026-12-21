@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:latlong2/latlong.dart';
 
 import '../../app.dart';
 import '../../theme/app_texts.dart';
@@ -8,7 +7,6 @@ import '../../utils/layout_provider.dart';
 import '../../screens/main/main_screen.dart';
 import '../../screens/main/home_screen.dart';
 import '../../screens/main/plan_screen.dart';
-import '../../widgets/tables/route_planner_results_view.dart';
 import '../../screens/stop_details/stop_details_screen.dart';
 import '../../screens/route_details/route_details_screen.dart';
 import '../../screens/trip_details/trip_details_screen.dart';
@@ -33,12 +31,20 @@ final GlobalKey<NavigatorState> _shellNavigatorKey =
     GlobalKey<NavigatorState>();
 
 class AppRouter {
-    static Page<dynamic> _buildPage(BuildContext context, GoRouterState state, Widget child) {
+  static Page<dynamic> _buildPage(
+    BuildContext context,
+    GoRouterState state,
+    Widget child, {
+    bool noMobileTransition = false,
+  }) {
     if (LayoutProvider.isDesktop(context)) {
       return TransparentPage(
         key: state.pageKey,
         child: child,
       );
+    }
+    if (noMobileTransition) {
+      return NoTransitionPage(key: state.pageKey, child: child);
     }
     return MaterialPage(key: state.pageKey, child: child);
   }
@@ -85,11 +91,11 @@ class AppRouter {
                   initialFromCoords: queryParams['fromCoords'],
                   initialToCoords: queryParams['toCoords'],
                 );
-              })),
+              }), noMobileTransition: true),
             ),
             GoRoute(
               path: '/map',
-              pageBuilder: (context, state) => _buildPage(context, state, const SizedBox.shrink()),
+              redirect: (context, state) => '/',
             ),
             GoRoute(
               path: '/plan',
@@ -106,7 +112,7 @@ class AppRouter {
                   modes: queryParams['modes'],
                   ticketWatch: queryParams['ticketWatch'],
                 );
-              })),
+              }), noMobileTransition: true),
             ),
             GoRoute(
               path: '/stop/:stopId',
@@ -237,7 +243,12 @@ class AppRouter {
             ),
             GoRoute(
               path: '/news',
-              pageBuilder: (context, state) => _buildPage(context, state, const NewsScreen()),
+              pageBuilder: (context, state) => _buildPage(
+                context,
+                state,
+                const NewsScreen(),
+                noMobileTransition: true,
+              ),
             ),
             GoRoute(
               path: '/profile',
@@ -265,16 +276,17 @@ class AppRouter {
                             ),
                           ),
                     ),
-              )),
+              ), noMobileTransition: true),
             ),
             GoRoute(
               path: '/tickets',
               pageBuilder: (context, state) => _buildPage(context, state, TicketsScreen(
                 onBack: () {
-                  if (context.canPop())
+                  if (context.canPop()) {
                     context.pop();
-                  else
+                  } else {
                     context.go('/profile');
+                  }
                 },
                 onEditTicket: (ticket) {
                   context.push('/tickets/add', extra: ticket);
@@ -286,16 +298,18 @@ class AppRouter {
               pageBuilder: (context, state) => _buildPage(context, state, AddTicketScreen(
                 ticket: state.extra as dynamic,
                 onBack: () {
-                  if (context.canPop())
+                  if (context.canPop()) {
                     context.pop();
-                  else
+                  } else {
                     context.go('/tickets');
+                  }
                 },
                 onSaved: () {
-                  if (context.canPop())
+                  if (context.canPop()) {
                     context.pop();
-                  else
+                  } else {
                     context.go('/tickets');
+                  }
                 },
               )),
             ),
@@ -303,10 +317,11 @@ class AppRouter {
               path: '/pass-types',
               pageBuilder: (context, state) => _buildPage(context, state, ManagePassTypesScreen(
                 onBack: () {
-                  if (context.canPop())
+                  if (context.canPop()) {
                     context.pop();
-                  else
+                  } else {
                     context.go('/profile');
+                  }
                 },
                 onOpenPassTypeEditor: (passType) {
                   context.push('/pass-types/edit', extra: passType);
@@ -318,16 +333,18 @@ class AppRouter {
               pageBuilder: (context, state) => _buildPage(context, state, PassTypeEditorScreen(
                 passType: state.extra as dynamic,
                 onBack: () {
-                  if (context.canPop())
+                  if (context.canPop()) {
                     context.pop();
-                  else
+                  } else {
                     context.go('/pass-types');
+                  }
                 },
                 onSaved: () {
-                  if (context.canPop())
+                  if (context.canPop()) {
                     context.pop();
-                  else
+                  } else {
                     context.go('/pass-types');
+                  }
                 },
               )),
             ),
@@ -335,10 +352,11 @@ class AppRouter {
               path: '/about',
               pageBuilder: (context, state) => _buildPage(context, state, AboutScreen(
                 onBack: () {
-                  if (context.canPop())
+                  if (context.canPop()) {
                     context.pop();
-                  else
+                  } else {
                     context.go('/profile');
+                  }
                 },
               )),
             ),

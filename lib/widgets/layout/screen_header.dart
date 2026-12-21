@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:terka/theme/app_tokens.dart';
 
 class ScreenHeader extends StatelessWidget {
@@ -37,7 +37,7 @@ class ScreenHeader extends StatelessWidget {
               child: title,
             ),
           ),
-          if (actions != null) ...actions!,
+          ...?actions,
         ],
       ),
     );

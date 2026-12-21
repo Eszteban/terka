@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/news_item.dart';
 import '../repositories/news_repository.dart';
@@ -111,7 +111,14 @@ class _NewsScreenState extends State<NewsScreen> {
           content = RefreshIndicator(
             onRefresh: _refresh,
             child: ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              padding: EdgeInsets.fromLTRB(
+                0,
+                AppSpacing.sm,
+                0,
+                !isDesktop
+                    ? MediaQuery.paddingOf(context).bottom + 96
+                    : AppSpacing.sm,
+              ),
               itemCount: items.length,
               itemBuilder: (context, index) {
                 final item = items[index];
@@ -229,16 +236,14 @@ class _NewsScreenState extends State<NewsScreen> {
         }
 
         if (!isDesktop) {
-          return Container(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: displayWidget),
-                ],
-              ),
+          return SafeArea(
+            top: false,
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: displayWidget),
+              ],
             ),
           );
         }

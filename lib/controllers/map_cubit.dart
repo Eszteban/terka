@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
 import '../widgets/maps/route_map_data.dart';
@@ -13,6 +13,7 @@ class MapState {
   final String? searchHighlightName;
   final LatLng? stopHighlightPoint;
   final String? stopHighlightName;
+  final double? stopHighlightBearing;
   final String? selectedRouteName;
   final Color? selectedRouteColor;
   final Color? selectedRouteTextColor;
@@ -25,6 +26,7 @@ class MapState {
     this.searchHighlightName,
     this.stopHighlightPoint,
     this.stopHighlightName,
+    this.stopHighlightBearing,
     this.selectedRouteName,
     this.selectedRouteColor,
     this.selectedRouteTextColor,
@@ -51,6 +53,8 @@ class MapState {
     bool clearStopHighlightPoint = false,
     String? stopHighlightName,
     bool clearStopHighlightName = false,
+    double? stopHighlightBearing,
+    bool clearStopHighlightBearing = false,
     String? selectedRouteName,
     bool clearSelectedRouteName = false,
     Color? selectedRouteColor,
@@ -80,6 +84,9 @@ class MapState {
       stopHighlightName: clearStopHighlightName
           ? null
           : (stopHighlightName ?? this.stopHighlightName),
+      stopHighlightBearing: clearStopHighlightBearing
+          ? null
+          : (stopHighlightBearing ?? this.stopHighlightBearing),
       selectedRouteName: clearSelectedRouteName
           ? null
           : (selectedRouteName ?? this.selectedRouteName),
@@ -153,10 +160,12 @@ class MapCubit extends Cubit<MapState> {
     ));
   }
 
-  void setStopHighlight(LatLng point, String name) {
+  void setStopHighlight(LatLng point, String name, {double? bearing}) {
     emit(state.copyWith(
       stopHighlightPoint: point,
       stopHighlightName: name,
+      stopHighlightBearing: bearing,
+      clearStopHighlightBearing: bearing == null,
     ));
   }
 
@@ -164,6 +173,7 @@ class MapCubit extends Cubit<MapState> {
     emit(state.copyWith(
       clearStopHighlightPoint: true,
       clearStopHighlightName: true,
+      clearStopHighlightBearing: true,
     ));
   }
 

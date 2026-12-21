@@ -1,10 +1,12 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'dart:ui';
+import 'package:material_ui/material_ui.dart';
 import 'package:terka/theme/app_texts.dart';
 import 'package:terka/theme/app_tokens.dart';
 import 'package:terka/theme/terka_semantic_colors.dart';
 import '../../utils/markup_text_utils.dart' as markup;
 import '../../utils/vehicle_type_lookup.dart';
+import 'map_popup_overlay.dart';
 
 class VehicleInfoCard extends StatefulWidget {
   final String lineLabel;
@@ -278,7 +280,9 @@ class _VehicleInfoCardState extends State<VehicleInfoCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final semantic = context.semanticColors;
 
     final nextStop = (widget.nextStopName ?? widget.tripHeadsignLabel).trim();
@@ -300,20 +304,11 @@ class _VehicleInfoCardState extends State<VehicleInfoCard> {
     final delayString = _formatDelayValue(widget.arrivalDelaySeconds);
     final delayColor = _delayColor(widget.arrivalDelaySeconds, semantic);
 
-    final cardContent = Container(
-      constraints: const BoxConstraints(maxWidth: 300),
+    final isEmbedded = MapPopupGlassScope.isEmbedded(context);
+
+    final innerContent = Container(
+      constraints: BoxConstraints(maxWidth: isEmbedded ? 296 : 300),
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.black.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,6 +423,43 @@ class _VehicleInfoCardState extends State<VehicleInfoCard> {
         ],
       ),
     );
+
+    final cardContent = isEmbedded
+        ? innerContent
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.black.withValues(
+                    alpha: isDark ? 0.34 : 0.14,
+                  ),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? colorScheme.surface.withValues(alpha: 0.70)
+                        : colorScheme.surface.withValues(alpha: 0.66),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(
+                        alpha: isDark ? 0.38 : 0.55,
+                      ),
+                    ),
+                  ),
+                  child: innerContent,
+                ),
+              ),
+            ),
+          );
 
     return Material(
       color: AppColors.transparent,

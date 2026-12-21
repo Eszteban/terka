@@ -439,16 +439,38 @@ query StopsByBbox(
 ''';
 
 const String stopQuickInfoQuery = r'''
-query StopQuickInfo($stopId: String!) {
+query StopQuickInfo($stopId: String!, $startTime: Long!, $timeRange: Int!, $number: Int!) {
   stop(id: $stopId) {
     name
-    routes(includeSiblingStops: false){
+    routes(includeSiblingStops: false) {
       gtfsId
       shortName
       longName
       mode
       color
       textColor
+    }
+    stoptimesForPatterns(startTime: $startTime, numberOfDepartures: $number, timeRange: $timeRange) {
+      times: stoptimes {
+        realtime
+        pickupType
+        dropoffType
+        scheduledDeparture
+        realtimeDeparture
+        departureDelay
+        serviceDay
+        headsign
+        trip {
+          gtfsId
+          tripHeadsign
+          route {
+            shortName
+            mode
+            color
+            textColor
+          }
+        }
+      }
     }
   }
 }

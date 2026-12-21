@@ -416,6 +416,12 @@ class AppTexts {
   static String get stopNoDepartures => isHungarian
       ? 'Nincs megjeleníthető indulás.'
       : 'No departures to display.';
+  static String get stopNextDepartures =>
+      isHungarian ? 'Következő indulások' : 'Next departures';
+  static String get stopNoDeparturesWithinTwoHours => isHungarian
+      ? '2 órán belül nem indul járat'
+      : 'No departures within 2 hours';
+  static String get stopDepartingNow => isHungarian ? 'most' : 'now';
   static String get stopDetailsLabel =>
       isHungarian ? 'Megálló adatai' : 'Stop details';
   static String get stopLineFilterTitle =>

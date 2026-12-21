@@ -84,7 +84,7 @@ jobs:
           server-dir: ./
           dangerous-clean-slate: false
 
-  # -------------------------------------------------------------
+# -------------------------------------------------------------
   # 3. JOB: GitHub Release közzététele az elkészült APK-val
   # -------------------------------------------------------------
   create-release:
@@ -99,9 +99,20 @@ jobs:
           name: flutter-apk
           path: ./downloaded-apk
 
+      - name: APK átnevezése a tag verziószáma alapján
+        id: rename-apk
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${VERSION//./_}"
+          NEW_NAME="terka_${VERSION}.apk"
+          
+          mv ./downloaded-apk/app-release.apk "./downloaded-apk/${NEW_NAME}"
+          echo "apk_path=./downloaded-apk/${NEW_NAME}" >> "$GITHUB_OUTPUT"
+
       - name: GitHub Release létrehozása és APK csatolása
         uses: softprops/action-gh-release@v2
         with:
-          files: ./downloaded-apk/app-release.apk
+          files: ${{ steps.rename-apk.outputs.apk_path }}
+          generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

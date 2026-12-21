@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -175,6 +175,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.isDesktop) {
+      return const SizedBox.shrink();
+    }
+
     final content = MainPlannerContent(
       isDesktop: widget.isDesktop,
       ticketWatch: _jegyfigyeles,
@@ -195,20 +199,26 @@ class _HomeScreenState extends State<HomeScreen> {
         context.read<RoutePlannerCubit>().setPlanResult(result);
 
         final queryParams = <String, String>{};
-        if (result.fromPlaceToken != null)
+        if (result.fromPlaceToken != null) {
           queryParams['from'] = result.fromPlaceToken!;
-        if (result.toPlaceToken != null)
+        }
+        if (result.toPlaceToken != null) {
           queryParams['to'] = result.toPlaceToken!;
-        if (result.fromCoordinates != null)
+        }
+        if (result.fromCoordinates != null) {
           queryParams['fromCoords'] = result.fromCoordinates!.join(',');
-        if (result.toCoordinates != null)
+        }
+        if (result.toCoordinates != null) {
           queryParams['toCoords'] = result.toCoordinates!.join(',');
-        if (_selectedDate != null)
+        }
+        if (_selectedDate != null) {
           queryParams['date'] = _selectedDate!.toIso8601String();
+        }
         queryParams['transfers'] = _currentSliderValue.toString();
         queryParams['maxWalk'] = _currentWalkingValue.toString();
-        if (_selectedKozlekedes.isNotEmpty)
+        if (_selectedKozlekedes.isNotEmpty) {
           queryParams['modes'] = _selectedKozlekedes.join(',');
+        }
         queryParams['ticketWatch'] = _jegyfigyeles.toString();
 
         context.go(Uri(path: '/plan', queryParameters: queryParams).toString());

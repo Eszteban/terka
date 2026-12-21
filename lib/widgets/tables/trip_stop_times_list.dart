@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:latlong2/latlong.dart';
 import '../../utils/trip_details_utils.dart';
 import 'package:terka/theme/app_texts.dart';

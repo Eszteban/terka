@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'dart:ui';
+import 'package:material_ui/material_ui.dart';
 import 'package:terka/theme/app_tokens.dart';
 
 class _MapControlButton {
@@ -32,6 +33,8 @@ class MapControls extends StatefulWidget {
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onShowAttribution;
+  final VoidCallback? onOpenVehicleFilter;
+  final bool isVehicleFilterActive;
 
   const MapControls({
     super.key,
@@ -48,6 +51,8 @@ class MapControls extends StatefulWidget {
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onShowAttribution,
+    this.onOpenVehicleFilter,
+    this.isVehicleFilterActive = false,
   });
 
   @override
@@ -63,9 +68,10 @@ class _MapControlsState extends State<MapControls> {
     final hasRotateToggle = widget.showRotationControls;
     final hasLocationToggle = widget.onToggleLocationDot != null;
     final hasMyLocation = widget.showMyLocationButton;
+    final hasVehicleFilter = widget.onOpenVehicleFilter != null;
 
     final hasLeftColumn =
-        hasCompass || hasRotateToggle || hasLocationToggle || hasMyLocation;
+        hasCompass || hasRotateToggle || hasLocationToggle || hasMyLocation || hasVehicleFilter;
 
     final bottomPadding = MediaQuery.of(context).viewPadding.bottom;
     final safeBottom = bottomPadding + 12 + widget.controlsBottomInset;
@@ -102,6 +108,15 @@ class _MapControlsState extends State<MapControls> {
             onTap: widget.onToggleLocationDot!,
           ));
         }
+        if (widget.onOpenVehicleFilter != null) {
+          buttons.add(_MapControlButton(
+            icon: Icons.filter_list_rounded,
+            iconColor: widget.isVehicleFilterActive
+                ? Theme.of(context).colorScheme.primary
+                : null,
+            onTap: widget.onOpenVehicleFilter!,
+          ));
+        }
         if (widget.showMyLocationButton) {
           buttons.add(_MapControlButton(
             icon: Icons.my_location,
@@ -125,6 +140,32 @@ class _MapControlsState extends State<MapControls> {
       } else {
         buttons.add(_MapControlButton(
           icon: Icons.layers,
+          iconColor: widget.isVehicleFilterActive
+              ? Theme.of(context).colorScheme.primary
+              : null,
+          customIcon: widget.isVehicleFilterActive
+              ? Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      Icons.layers,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    Positioned(
+                      right: -1,
+                      top: -1,
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : null,
           onTap: () => setState(() => _isExpanded = true),
         ));
       }
@@ -139,6 +180,16 @@ class _MapControlsState extends State<MapControls> {
       onTap: widget.onZoomOut,
     ));
 
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final glassColor = isDark
+        ? colorScheme.surface.withValues(alpha: 0.72)
+        : colorScheme.surface.withValues(alpha: 0.78);
+    final glassBorderColor = colorScheme.outlineVariant.withValues(
+      alpha: isDark ? 0.35 : 0.45,
+    );
+
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -147,16 +198,35 @@ class _MapControlsState extends State<MapControls> {
           left: 12,
           bottom: safeBottom,
           child: ClipOval(
-            child: Material(
-              color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.7),
-              child: InkWell(
-                onTap: widget.onShowAttribution,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  child: Icon(
-                    Icons.info_outline,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: glassColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: glassBorderColor),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.black.withValues(
+                        alpha: isDark ? 0.24 : 0.10,
+                      ),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Material(
+                  color: AppColors.transparent,
+                  child: InkWell(
+                    onTap: widget.onShowAttribution,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: colorScheme.onSurface.withValues(alpha: 0.85),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -168,50 +238,67 @@ class _MapControlsState extends State<MapControls> {
         Positioned(
           right: 12,
           bottom: safeBottom,
-          child: Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.black.withValues(alpha: 0.12),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: glassColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: glassBorderColor),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.black.withValues(
+                        alpha: isDark ? 0.26 : 0.12,
+                      ),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < buttons.length; i++) ...[
-                    Material(
-                      color: AppColors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.vertical(
-                          top: i == 0 ? const Radius.circular(12) : Radius.zero,
-                          bottom: i == buttons.length - 1 ? const Radius.circular(12) : Radius.zero,
-                        ),
-                        onTap: buttons[i].onTap,
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          child: buttons[i].customIcon ?? Icon(
-                            buttons[i].icon,
-                            color: buttons[i].iconColor ?? Theme.of(context).colorScheme.onSurface,
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeInOut,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < buttons.length; i++) ...[
+                        Material(
+                          color: AppColors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.vertical(
+                              top: i == 0
+                                  ? const Radius.circular(16)
+                                  : Radius.zero,
+                              bottom: i == buttons.length - 1
+                                  ? const Radius.circular(16)
+                                  : Radius.zero,
+                            ),
+                            onTap: buttons[i].onTap,
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              child: buttons[i].customIcon ??
+                                  Icon(
+                                    buttons[i].icon,
+                                    color: buttons[i].iconColor ??
+                                        colorScheme.onSurface,
+                                  ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                    if (i < buttons.length - 1)
-                      Container(
-                        width: 24,
-                        height: 1,
-                        color: Theme.of(context).dividerColor.withValues(alpha: 0.2),
-                      ),
-                  ]
-                ],
+                        if (i < buttons.length - 1)
+                          Container(
+                            width: 24,
+                            height: 1,
+                            color: colorScheme.outlineVariant.withValues(
+                              alpha: isDark ? 0.3 : 0.4,
+                            ),
+                          ),
+                      ]
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

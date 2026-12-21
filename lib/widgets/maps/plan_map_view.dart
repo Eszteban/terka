@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -7,6 +7,8 @@ import 'dart:async';
 
 import 'package:terka/theme/app_texts.dart';
 import 'map_initialization_utils.dart';
+import 'map_marker_dots.dart';
+import 'map_popup_overlay.dart';
 import 'route_map_data.dart';
 import 'user_location_dot.dart';
 import 'map_controls.dart';
@@ -52,14 +54,18 @@ class PlanMapView extends StatefulWidget {
   State<PlanMapView> createState() => _PlanMapViewState();
 }
 
-class _PlanMapViewState extends State<PlanMapView> {
+class _PlanMapViewState extends State<PlanMapView>
+    with TickerProviderStateMixin {
   static const double _minZoom = 3;
   static const double _maxZoom = 19;
+  static const double _modeIconMinZoom = 10;
 
   late final Future<bool> _mapReady = canLoadMapTiles();
   final MapController _mapController = MapController();
   late final StreamSubscription<MapEvent> _mapEventSubscription;
+  AnimationController? _cameraAnimController;
   bool _isRotated = false;
+  bool _showVehicleModeIcons = true;
   bool _isRotationGestureEnabled = false;
   bool _isVehicleLabelVisible = false;
   bool _isStopLabelVisible = false;
@@ -73,10 +79,17 @@ class _PlanMapViewState extends State<PlanMapView> {
   void initState() {
     super.initState();
     _mapEventSubscription = _mapController.mapEventStream.listen((event) {
+      if (event is MapEventMoveStart &&
+          event.source != MapEventSource.mapController) {
+        _cameraAnimController?.stop();
+      }
       final rotated = event.camera.rotation.abs() > 0.1;
-      if (rotated != _isRotated && mounted) {
+      final showIcons = event.camera.zoom >= _modeIconMinZoom;
+      if ((rotated != _isRotated || showIcons != _showVehicleModeIcons) &&
+          mounted) {
         setState(() {
           _isRotated = rotated;
+          _showVehicleModeIcons = showIcons;
         });
       }
     });
@@ -87,8 +100,153 @@ class _PlanMapViewState extends State<PlanMapView> {
     });
   }
 
+  EdgeInsets _popupSafeAreaPadding(BuildContext context) {
+    final viewPadding = MediaQuery.of(context).viewPadding;
+    return EdgeInsets.fromLTRB(
+      16,
+      viewPadding.top + 16.0,
+      16,
+      viewPadding.bottom + widget.controlsBottomInset + 16.0,
+    );
+  }
+
+  void _animateCameraTo(
+    LatLng targetCenter, {
+    double? targetZoom,
+    double? targetRotation,
+    Duration duration = const Duration(milliseconds: 360),
+    Curve curve = Curves.easeInOutCubic,
+  }) {
+    if (!mounted) return;
+    _cameraAnimController?.stop();
+    _cameraAnimController?.dispose();
+
+    final startCenter = _mapController.camera.center;
+    final startZoom = _mapController.camera.zoom;
+    final endZoom = targetZoom ?? startZoom;
+    final startRot = _mapController.camera.rotation;
+    double rotDelta = 0;
+    if (targetRotation != null) {
+      rotDelta = (targetRotation - startRot) % 360;
+      if (rotDelta > 180) rotDelta -= 360;
+      if (rotDelta < -180) rotDelta += 360;
+    }
+
+    final controller = AnimationController(
+      vsync: this,
+      duration: duration,
+    );
+    _cameraAnimController = controller;
+    final animation = CurvedAnimation(
+      parent: controller,
+      curve: curve,
+    );
+
+    final latTween = Tween<double>(
+      begin: startCenter.latitude,
+      end: targetCenter.latitude,
+    );
+    final lonTween = Tween<double>(
+      begin: startCenter.longitude,
+      end: targetCenter.longitude,
+    );
+    final zoomTween = Tween<double>(begin: startZoom, end: endZoom);
+
+    animation.addListener(() {
+      if (!mounted) return;
+      final t = animation.value;
+      _mapController.moveAndRotate(
+        LatLng(latTween.evaluate(animation), lonTween.evaluate(animation)),
+        zoomTween.evaluate(animation),
+        targetRotation != null ? startRot + rotDelta * t : startRot,
+      );
+    });
+    controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed ||
+          status == AnimationStatus.dismissed) {
+        if (_cameraAnimController == controller) {
+          _cameraAnimController = null;
+        }
+        controller.dispose();
+      }
+    });
+    controller.forward();
+  }
+
+  void _animateCameraFit(
+    CameraFit fit, {
+    Duration duration = const Duration(milliseconds: 420),
+  }) {
+    if (!mounted) return;
+    final target = fit.fit(_mapController.camera);
+    _animateCameraTo(
+      target.center,
+      targetZoom: target.zoom,
+      duration: duration,
+    );
+  }
+
+  void _nudgeCameraForPopup(LatLng point, {required bool isVehicle}) {
+    if (!mounted) return;
+    final camera = _mapController.camera;
+    final size = camera.nonRotatedSize;
+    if (size.width <= 0 || size.height <= 0) return;
+
+    final screenOffset = camera.latLngToScreenOffset(point);
+    final viewPadding = MediaQuery.of(context).viewPadding;
+    final marginX = (size.width * 0.22).clamp(24.0, 84.0);
+    final minY = (viewPadding.top + (isVehicle ? 250.0 : 220.0)).clamp(
+      100.0,
+      size.height * 0.50,
+    );
+    final maxY =
+        (size.height - viewPadding.bottom - widget.controlsBottomInset - 56.0)
+            .clamp(minY + 40.0, size.height - 40.0);
+
+    double dx = 0;
+    double dy = 0;
+    if (screenOffset.dx < marginX) {
+      dx = screenOffset.dx - marginX;
+    } else if (screenOffset.dx > size.width - marginX) {
+      dx = screenOffset.dx - (size.width - marginX);
+    }
+
+    if (screenOffset.dy < minY) {
+      dy = screenOffset.dy - minY;
+    } else if (screenOffset.dy > maxY) {
+      dy = screenOffset.dy - maxY;
+    }
+
+    if (dx.abs() < 4 && dy.abs() < 4) return;
+    final newCenter = camera.screenOffsetToLatLng(
+      Offset(size.width / 2 + dx, size.height / 2 + dy),
+    );
+    _animateCameraTo(newCenter);
+  }
+
+  void _recenterOnPopup(LatLng point, {required bool isVehicle}) {
+    if (!mounted) return;
+    final camera = _mapController.camera;
+    final size = camera.nonRotatedSize;
+    if (size.width <= 0 || size.height <= 0) return;
+
+    final safe = _popupSafeAreaPadding(context);
+    final screenOffset = camera.latLngToScreenOffset(point);
+    final targetX = size.width / 2;
+    final targetY = (safe.top + (size.height - safe.bottom)) *
+        (isVehicle ? 0.66 : 0.60);
+    final dx = screenOffset.dx - targetX;
+    final dy = screenOffset.dy - targetY;
+    final newCenter = camera.screenOffsetToLatLng(
+      Offset(size.width / 2 + dx, size.height / 2 + dy),
+    );
+    _animateCameraTo(newCenter);
+  }
+
   @override
   void dispose() {
+    _cameraAnimController?.dispose();
+    _cameraAnimController = null;
     _positionSubscription?.cancel();
     _mapEventSubscription.cancel();
     _mapController.dispose();
@@ -137,20 +295,50 @@ class _PlanMapViewState extends State<PlanMapView> {
     }
   }
 
+  String _routeIdentityKey(RouteMapData data) {
+    if (!data.hasContent) return 'empty';
+    final segCount = data.segments.length;
+    String segSig = '';
+    if (segCount > 0) {
+      final firstPts = data.segments.first.points;
+      final lastPts = data.segments.last.points;
+      final firstPt = firstPts.isNotEmpty
+          ? '${firstPts.first.latitude.toStringAsFixed(4)},${firstPts.first.longitude.toStringAsFixed(4)}'
+          : '';
+      final lastPt = lastPts.isNotEmpty
+          ? '${lastPts.last.latitude.toStringAsFixed(4)},${lastPts.last.longitude.toStringAsFixed(4)}'
+          : '';
+      segSig = '$firstPt->$lastPt';
+    }
+    final stopSig = data.stops.map((s) => s.stopId ?? s.label).join('|');
+    return '$segCount:$segSig:$stopSig';
+  }
+
   @override
   void didUpdateWidget(covariant PlanMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.vehicleMarker != widget.vehicleMarker &&
-        _isVehicleLabelVisible) {
+    final routeIdentityChanged =
+        _routeIdentityKey(oldWidget.routeData) !=
+        _routeIdentityKey(widget.routeData);
+    final tripChanged =
+        oldWidget.vehicleMarker?.tripId != widget.vehicleMarker?.tripId;
+    final paddingChanged = oldWidget.fitPadding != widget.fitPadding;
+
+    if (widget.vehicleMarker == null ||
+        (oldWidget.vehicleMarker != null && tripChanged)) {
       _isVehicleLabelVisible = false;
     }
-    if (oldWidget.routeData != widget.routeData && _isStopLabelVisible) {
+    if (routeIdentityChanged && _isStopLabelVisible) {
       _isStopLabelVisible = false;
       _selectedStopSelectionKey = null;
     }
-    if (oldWidget.routeData != widget.routeData ||
-        oldWidget.vehicleMarker != widget.vehicleMarker ||
-        oldWidget.fitPadding != widget.fitPadding) {
+    final becamePopulated = oldWidget.vehicleMarker == null &&
+        !oldWidget.routeData.hasContent &&
+        widget.vehicleMarker != null;
+    final switchedTrip = oldWidget.vehicleMarker != null &&
+        widget.vehicleMarker != null &&
+        tripChanged;
+    if (routeIdentityChanged || becamePopulated || switchedTrip || paddingChanged) {
       _scheduleFitToRoute();
     }
   }
@@ -160,9 +348,18 @@ class _PlanMapViewState extends State<PlanMapView> {
       return;
     }
     _suppressNextMapTapClose = true;
+    final opening = !_isVehicleLabelVisible;
     setState(() {
-      _isVehicleLabelVisible = !_isVehicleLabelVisible;
+      _isVehicleLabelVisible = opening;
     });
+    if (opening) {
+      final targetPoint = widget.vehicleMarker!.point;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _nudgeCameraForPopup(targetPoint, isVehicle: true);
+        }
+      });
+    }
   }
 
   String _stopSelectionKey(RouteStopMarker stop) {
@@ -178,10 +375,12 @@ class _PlanMapViewState extends State<PlanMapView> {
       return;
     }
     final selectionKey = _stopSelectionKey(stop);
+    final closing =
+        _selectedStopSelectionKey == selectionKey && _isStopLabelVisible;
     _suppressNextMapTapClose = true;
     setState(() {
       _isVehicleLabelVisible = false;
-      if (_selectedStopSelectionKey == selectionKey && _isStopLabelVisible) {
+      if (closing) {
         _isStopLabelVisible = false;
         _selectedStopSelectionKey = null;
       } else {
@@ -189,6 +388,13 @@ class _PlanMapViewState extends State<PlanMapView> {
         _isStopLabelVisible = true;
       }
     });
+    if (!closing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _nudgeCameraForPopup(stop.point, isVehicle: false);
+        }
+      });
+    }
   }
 
   void _consumeNextMapTapClose() {
@@ -265,11 +471,15 @@ class _PlanMapViewState extends State<PlanMapView> {
       final targetZoom = camera.zoom < widget.singlePointZoom
           ? widget.singlePointZoom
           : camera.zoom;
-      _mapController.move(points.first, targetZoom);
+      _animateCameraTo(
+        points.first,
+        targetZoom: targetZoom,
+        duration: const Duration(milliseconds: 420),
+      );
       return;
     }
 
-    _mapController.fitCamera(
+    _animateCameraFit(
       CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(points),
         padding: widget.fitPadding,
@@ -280,7 +490,12 @@ class _PlanMapViewState extends State<PlanMapView> {
   void _zoomBy(double delta) {
     final camera = _mapController.camera;
     final newZoom = (camera.zoom + delta).clamp(_minZoom, _maxZoom);
-    _mapController.move(camera.center, newZoom);
+    _animateCameraTo(
+      camera.center,
+      targetZoom: newZoom,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _moveToPosition(Position position) {
@@ -288,14 +503,20 @@ class _PlanMapViewState extends State<PlanMapView> {
     final targetZoom = camera.zoom < widget.singlePointZoom
         ? widget.singlePointZoom
         : camera.zoom;
-    _mapController.move(
+    _animateCameraTo(
       LatLng(position.latitude, position.longitude),
-      targetZoom,
+      targetZoom: targetZoom,
+      duration: const Duration(milliseconds: 420),
     );
   }
 
   void _resetNorth() {
-    _mapController.rotate(0);
+    _animateCameraTo(
+      _mapController.camera.center,
+      targetRotation: 0,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _showMapAttributionDialog(BuildContext context) {
@@ -607,8 +828,12 @@ class _PlanMapViewState extends State<PlanMapView> {
                     markers: [
                       Marker(
                         point: widget.vehicleMarker!.point,
-                        width: 24,
-                        height: 24,
+                        width: _showVehicleModeIcons
+                            ? MapVehicleDot.markerBoxSize
+                            : MapVehicleDot.size,
+                        height: _showVehicleModeIcons
+                            ? MapVehicleDot.markerBoxSize
+                            : MapVehicleDot.size,
                         alignment: Alignment.center,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -623,77 +848,56 @@ class _PlanMapViewState extends State<PlanMapView> {
                     widget.stopInfoCardBuilder != null &&
                     _isStopLabelVisible &&
                     _selectedStopSelectionKey != null)
-                  MarkerLayer(
-                    markers: widget.routeData.stops
-                        .where((stop) => _selectedStopSelectionKey == _stopSelectionKey(stop))
-                        .map((stop) {
-                      return Marker(
-                        point: stop.point,
-                        width: 320,
-                        height: 220,
-                        alignment: Alignment.center,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          alignment: Alignment.center,
-                          children: [
-                            Positioned(
-                              bottom: 122,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: _consumeNextMapTapClose,
-                                child: widget.stopInfoCardBuilder!(
-                                  context,
-                                  stop,
-                                ),
-                              ),
-                            ),
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => _toggleStopLabel(stop),
-                              child: _buildStopMarkerChild(stop),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
+                  ...widget.routeData.stops
+                      .where(
+                        (stop) =>
+                            _selectedStopSelectionKey == _stopSelectionKey(stop),
+                      )
+                      .map((stop) {
+                    return MapPopupOverlayLayer(
+                      key: ValueKey('plan_stop_${_stopSelectionKey(stop)}'),
+                      anchorPoint: stop.point,
+                      auraRadius: 18.0,
+                      accentColor: Theme.of(context).colorScheme.primary,
+                      dotHitSize: 38.0,
+                      safeAreaPadding: _popupSafeAreaPadding(context),
+                      dotWidget: widget.useBaseMapStopIcon
+                          ? MapStopDot(bearing: stop.bearing, isSelected: true)
+                          : _buildStopMarkerChild(stop),
+                      content: widget.stopInfoCardBuilder!(context, stop),
+                      onConsumeMapTap: _consumeNextMapTapClose,
+                      onDotTap: () => _toggleStopLabel(stop),
+                      onRecenterRequested: () => _recenterOnPopup(
+                        stop.point,
+                        isVehicle: false,
+                      ),
+                    );
+                  }),
                 // Topmost Selected Vehicle Popup
                 if (widget.vehicleMarker != null &&
                     _isVehicleLabelVisible &&
                     widget.enableVehicleInfoLabelTap &&
                     widget.vehicleInfoCardBuilder != null)
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: widget.vehicleMarker!.point,
-                        width: 320,
-                        height: 380,
-                        alignment: Alignment.center,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          alignment: Alignment.center,
-                          children: [
-                            Positioned(
-                              bottom: 200,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: _consumeNextMapTapClose,
-                                child: widget.vehicleInfoCardBuilder!(
-                                  context,
-                                ),
-                              ),
-                            ),
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: _toggleVehicleLabel,
-                              child: _buildVehicleDot(
-                                widget.vehicleMarker!,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  MapPopupOverlayLayer(
+                    key: const ValueKey('plan_selected_vehicle'),
+                    anchorPoint: widget.vehicleMarker!.point,
+                    auraRadius: 24.0,
+                    accentColor: widget.vehicleMarker!.markerColor,
+                    dotHitSize: _showVehicleModeIcons
+                        ? MapVehicleDot.markerBoxSize
+                        : MapVehicleDot.size,
+                    safeAreaPadding: _popupSafeAreaPadding(context),
+                    dotWidget: _buildVehicleDot(
+                      widget.vehicleMarker!,
+                      isSelected: true,
+                    ),
+                    content: widget.vehicleInfoCardBuilder!(context),
+                    onConsumeMapTap: _consumeNextMapTapClose,
+                    onDotTap: _toggleVehicleLabel,
+                    onRecenterRequested: () => _recenterOnPopup(
+                      widget.vehicleMarker!.point,
+                      isVehicle: true,
+                    ),
                   ),
               ],
             ),
@@ -723,47 +927,7 @@ class _PlanMapViewState extends State<PlanMapView> {
   }
 
   Widget _buildBaseMapStopDot(double? bearing) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final circleColor = isDark ? AppColors.black : AppColors.white;
-    final contentColor = isDark ? AppColors.white : AppColors.black;
-
-    return SizedBox(
-      width: 38,
-      height: 38,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: 15,
-            height: 15,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: circleColor,
-              border: Border.all(color: contentColor, width: 1.5),
-            ),
-            child: Icon(Icons.apartment, size: 9, color: contentColor),
-          ),
-          if (bearing != null)
-            Positioned.fill(
-              child: Transform.rotate(
-                angle: bearing * (3.141592653589793 / 180),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Transform.translate(
-                    offset: const Offset(0, 3.5),
-                    child: Icon(
-                      Icons.arrow_drop_up,
-                      size: 16,
-                      color: contentColor,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+    return MapStopDot(bearing: bearing);
   }
 
   Widget _buildPinStopDot(RouteStopMarker stop) {
@@ -809,33 +973,23 @@ class _PlanMapViewState extends State<PlanMapView> {
     }
   }
 
-  Widget _buildVehicleDot(RouteVehicleMarker vehicle) {
-    final angle = vehicle.headingDegrees * (3.141592653589793 / 180);
-    return SizedBox(
-      width: 24,
-      height: 24,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: vehicle.markerColor,
-              border: Border.all(color: vehicle.markerTextColor, width: 2.2),
-            ),
-          ),
-          Transform.rotate(
-            angle: angle,
-            child: Icon(
-              Icons.navigation,
-              size: 16,
-              color: vehicle.markerTextColor,
-            ),
-          ),
-        ],
-      ),
+  Widget _buildVehicleDot(
+    RouteVehicleMarker vehicle, {
+    bool isSelected = false,
+  }) {
+    final tripRoute = vehicle.rawTrip?['route'];
+    final vehTrip = vehicle.rawVehicle?['trip'];
+    final vehRoute = vehTrip is Map ? vehTrip['route'] : null;
+    final mode = (tripRoute is Map ? tripRoute['mode']?.toString() : null) ??
+        (vehRoute is Map ? vehRoute['mode']?.toString() : null);
+
+    return MapVehicleDot(
+      markerColor: vehicle.markerColor,
+      markerTextColor: vehicle.markerTextColor,
+      headingDegrees: vehicle.headingDegrees,
+      isSelected: isSelected,
+      mode: mode,
+      showModeIcon: _showVehicleModeIcons,
     );
   }
 }

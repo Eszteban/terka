@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Általános színszámítási és hex-konverziós segédosztály.
 class ColorUtils {

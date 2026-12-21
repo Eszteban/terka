@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
 import 'package:terka/theme/app_tokens.dart';
@@ -171,10 +170,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
+    final isDesktop = LayoutProvider.isDesktop(
+      context,
+      breakpoint: _desktopBreakpoint,
+    );
 
     return DesktopSidebarWrapper(
       applyPaddingOnMobile: true,
       child: ListView(
+        padding: !isDesktop
+            ? EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 96)
+            : null,
         children: [
           const SizedBox(height: AppSpacing.sm),
         Card(

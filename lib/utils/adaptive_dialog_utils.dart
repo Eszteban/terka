@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:native_device_orientation/native_device_orientation.dart';
 import 'layout_provider.dart';
 import 'package:terka/theme/app_tokens.dart';

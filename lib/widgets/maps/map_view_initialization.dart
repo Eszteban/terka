@@ -32,7 +32,11 @@ extension _MapViewInitialization on _MapViewState {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (_lastStoredLocation != null && _isMapReady) {
-        _mapController.move(_lastStoredLocation!, _lastStoredZoom ?? 12);
+        _animateCameraTo(
+          _lastStoredLocation!,
+          targetZoom: _lastStoredZoom ?? _MapViewState._initialGpsZoom,
+          duration: const Duration(milliseconds: 450),
+        );
       }
       return;
     }
@@ -45,7 +49,11 @@ extension _MapViewInitialization on _MapViewState {
     if (permission != LocationPermission.always &&
         permission != LocationPermission.whileInUse) {
       if (_lastStoredLocation != null && _isMapReady) {
-        _mapController.move(_lastStoredLocation!, _lastStoredZoom ?? 12);
+        _animateCameraTo(
+          _lastStoredLocation!,
+          targetZoom: _lastStoredZoom ?? _MapViewState._initialGpsZoom,
+          duration: const Duration(milliseconds: 450),
+        );
       }
       return;
     }
@@ -57,12 +65,18 @@ extension _MapViewInitialization on _MapViewState {
       if (!mounted) {
         return;
       }
-      await _saveLastLocation(lastKnown.latitude, lastKnown.longitude, 12);
+      await _saveLastLocation(
+        lastKnown.latitude,
+        lastKnown.longitude,
+        _MapViewState._initialGpsZoom,
+      );
       if (_isMapReady) {
-        _mapController.move(
+        _animateCameraTo(
           LatLng(lastKnown.latitude, lastKnown.longitude),
-          12,
+          targetZoom: _MapViewState._initialGpsZoom,
+          duration: const Duration(milliseconds: 450),
         );
+        _scheduleVehicleRefresh();
       }
       return;
     }
@@ -77,16 +91,26 @@ extension _MapViewInitialization on _MapViewState {
       if (!mounted) {
         return;
       }
-      await _saveLastLocation(current.latitude, current.longitude, 12);
+      await _saveLastLocation(
+        current.latitude,
+        current.longitude,
+        _MapViewState._initialGpsZoom,
+      );
       if (_isMapReady) {
-        _mapController.move(
+        _animateCameraTo(
           LatLng(current.latitude, current.longitude),
-          12,
+          targetZoom: _MapViewState._initialGpsZoom,
+          duration: const Duration(milliseconds: 450),
         );
+        _scheduleVehicleRefresh();
       }
     } catch (_) {
       if (_lastStoredLocation != null && _isMapReady) {
-        _mapController.move(_lastStoredLocation!, _lastStoredZoom ?? 12);
+        _animateCameraTo(
+          _lastStoredLocation!,
+          targetZoom: _lastStoredZoom ?? _MapViewState._initialGpsZoom,
+          duration: const Duration(milliseconds: 450),
+        );
       }
       // Fallback to default map center when quick GPS lookup fails.
     }

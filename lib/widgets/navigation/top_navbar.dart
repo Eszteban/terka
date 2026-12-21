@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:terka/theme/app_texts.dart';
 import 'package:terka/theme/app_tokens.dart';
 
@@ -10,6 +10,7 @@ class TopNavbar extends StatefulWidget {
   final VoidCallback onProfileTap;
   final int selectedDesktopTabIndex;
   final String mobileCurrentSectionTitle;
+  final VoidCallback? onMobileBackTap;
 
   const TopNavbar({
     super.key,
@@ -19,6 +20,7 @@ class TopNavbar extends StatefulWidget {
     required this.onProfileTap,
     this.selectedDesktopTabIndex = 0,
     this.mobileCurrentSectionTitle = '',
+    this.onMobileBackTap,
   });
 
   @override
@@ -191,17 +193,30 @@ class _TopNavbarState extends State<TopNavbar> {
         ),
         child: Row(
           children: [
-            const SizedBox(width: AppSpacing.touchTarget),
-            const Spacer(),
-            Text(
-              'TERKA - ${widget.mobileCurrentSectionTitle}',
-              style: TextStyle(
-                fontSize: AppFontSizes.title,
-                fontWeight: FontWeight.w700,
-                color: colorScheme.onSurface,
+            if (widget.onMobileBackTap != null)
+              SizedBox(
+                width: AppSpacing.touchTarget,
+                child: IconButton(
+                  icon: Icon(Icons.arrow_back, color: colorScheme.onSurface),
+                  tooltip: AppTexts.back,
+                  onPressed: widget.onMobileBackTap,
+                ),
+              )
+            else
+              const SizedBox(width: AppSpacing.touchTarget),
+            Expanded(
+              child: Text(
+                'TERKA - ${widget.mobileCurrentSectionTitle}',
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppFontSizes.title,
+                  fontWeight: FontWeight.w700,
+                  color: colorScheme.onSurface,
+                ),
               ),
             ),
-            const Spacer(),
             const SizedBox(width: AppSpacing.touchTarget),
           ],
         ),

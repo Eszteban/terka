@@ -1,7 +1,6 @@
 import '../models/trip_stop_quick_info.dart';
 import '../services/transit_api_service.dart';
 import '../services/graphql/graphql_queries.dart';
-import '../utils/trip_details_utils.dart';
 import '../utils/stop_details_utils.dart';
 import 'transit_repository.dart';
 
@@ -53,51 +52,10 @@ class HttpTransitRepository implements TransitRepository {
     }
 
     final stop = rawData['stop'] as Map;
-    final routes = stop['routes'];
-    final routeMap = <String, TripStopQuickRoute>{};
-    if (routes is List) {
-      for (final route in routes) {
-        if (route is Map && route['gtfsId'] != null) {
-          final id = route['gtfsId'].toString().trim();
-          if (id.isEmpty) {
-            continue;
-          }
-          var rawLabel = route['shortName']?.toString() ?? '';
-          if (rawLabel.trim().isEmpty) {
-            rawLabel = route['longName']?.toString() ?? '';
-          }
-          if (rawLabel.trim().isEmpty) {
-            rawLabel = '-';
-          }
-          final label = TripDetailsUtils.plainText(rawLabel);
-          if (routeMap.containsKey(label)) {
-            continue;
-          }
-          routeMap[label] = TripStopQuickRoute(
-            id: id,
-            label: label,
-            usesSpanFont: TripDetailsUtils.containsSpanMarkup(rawLabel),
-            backgroundColor: TripDetailsUtils.hexColor(
-              route['color']?.toString() ?? '0A84FF',
-            ),
-            textColor: TripDetailsUtils.hexColor(route['textColor']?.toString() ?? 'FFFFFF'),
-          );
-        }
-      }
-    }
-    final lines = routeMap.values.toList()
-      ..sort((a, b) => a.label.compareTo(b.label));
-
-    final stopName = TripDetailsUtils.plainText(
-      stop['name']?.toString().trim().isNotEmpty == true
-          ? stop['name'].toString()
-          : fallbackName,
-    );
-
-    return TripStopQuickInfo(
+    return TripStopQuickInfo.fromGraphqlStopMap(
+      stop,
       stopId: stopId,
-      stopName: stopName,
-      lines: lines,
+      fallbackName: fallbackName,
     );
   }
 

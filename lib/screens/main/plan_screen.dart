@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -55,7 +55,7 @@ class _PlanScreenState extends State<PlanScreen> {
 
   double _currentSliderValue = 5;
   double _currentWalkingValue = 1000;
-  Set<String> _selectedKozlekedes = {};
+  final Set<String> _selectedKozlekedes = {};
   bool _jegyfigyeles = false;
   List<TicketItem> _tickets = const [];
 
@@ -227,8 +227,8 @@ class _PlanScreenState extends State<PlanScreen> {
           },
           ticketWatch: _jegyfigyeles,
           tickets: _tickets,
-          fromController: _searchController1,
-          toController: _searchController2,
+          fromController: isDesktop ? _searchController1 : null,
+          toController: isDesktop ? _searchController2 : null,
           selectedDate: _selectedDate,
           transfers: _currentSliderValue,
           maxWalk: _currentWalkingValue,

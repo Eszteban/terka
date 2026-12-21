@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../utils/stop_details_utils.dart';
 import '../../../widgets/departure_card.dart';
 import 'package:terka/theme/app_tokens.dart';
