@@ -1,7 +1,7 @@
 name: terka
 description: "Egy alkalmazás adathalászatra a MÁV szervereiről."
 publish_to: 'none'
-version: 26.51.0-f+265100
+version: 26.51.1-b+265101
 
 environment:
   sdk: ^3.11.0
