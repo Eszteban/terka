@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:latlong2/latlong.dart';
+import '../../../services/live_trip_tracker/live_trip_tracker.dart'
+    show RecordedStopTiming;
 import '../../../utils/trip_details_utils.dart';
 import '../../../widgets/line_badge.dart';
 import '../../../widgets/alerts_section.dart';
@@ -11,6 +13,12 @@ import 'package:terka/theme/app_tokens.dart';
 class TripDetailsTableView extends StatelessWidget {
   final Map<String, dynamic> trip;
   final String serviceDay;
+  final bool isLiveTrackingActive;
+  final int? liveCurrentStopIndex;
+  final String? liveNextStopId;
+  final bool liveIsAtStop;
+  final int? liveDelaySeconds;
+  final Map<int, RecordedStopTiming> liveRecordedStopTimings;
   final void Function({
     required String stopId,
     required String stopName,
@@ -21,6 +29,12 @@ class TripDetailsTableView extends StatelessWidget {
     super.key,
     required this.trip,
     required this.serviceDay,
+    this.isLiveTrackingActive = false,
+    this.liveCurrentStopIndex,
+    this.liveNextStopId,
+    this.liveIsAtStop = false,
+    this.liveDelaySeconds,
+    this.liveRecordedStopTimings = const {},
     required this.onStopTap,
   });
 
@@ -116,6 +130,12 @@ class TripDetailsTableView extends StatelessWidget {
                 TripStopTimesList(
                   stopTimes: stopTimes,
                   serviceDay: serviceDay,
+                  isLiveTrackingActive: isLiveTrackingActive,
+                  liveCurrentStopIndex: liveCurrentStopIndex,
+                  liveNextStopId: liveNextStopId,
+                  liveIsAtStop: liveIsAtStop,
+                  liveDelaySeconds: liveDelaySeconds,
+                  liveRecordedStopTimings: liveRecordedStopTimings,
                   onStopTap: onStopTap,
                 ),
                 TripDetailsAdditionalInfo(

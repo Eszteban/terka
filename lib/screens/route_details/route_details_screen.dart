@@ -12,6 +12,7 @@ import '../../widgets/line_badge.dart';
 import 'widgets/route_trip_card.dart';
 import '../../widgets/layout/desktop_sidebar_wrapper.dart';
 import '../../utils/layout_provider.dart';
+import '../main/widgets/mobile_sheet_scope.dart';
 import 'widgets/route_details_mobile_sheet.dart';
 import 'package:terka/theme/app_tokens.dart';
 
@@ -30,17 +31,19 @@ class RouteDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDesktop = LayoutProvider.isDesktop(context, breakpoint: 600);
-    final content = SafeArea(
-      child: RouteDetailsView(
-        routeId: routeId,
-        onCloseRequested: onCloseRequested,
-        onOpenTripDetailsRequested: onOpenTripDetailsRequested,
-      ),
+    final view = RouteDetailsView(
+      routeId: routeId,
+      onCloseRequested: onCloseRequested,
+      onOpenTripDetailsRequested: onOpenTripDetailsRequested,
     );
 
-    return isDesktop
-        ? DesktopSidebarWrapper(child: content)
-        : Scaffold(body: content);
+    if (isDesktop) {
+      return DesktopSidebarWrapper(child: SafeArea(child: view));
+    }
+    if (MobileSheetScope.maybeOf(context) != null) {
+      return Material(type: MaterialType.transparency, child: view);
+    }
+    return Scaffold(body: view);
   }
 }
 
@@ -167,20 +170,124 @@ class _RouteDetailsViewState extends State<RouteDetailsView> with RouteAware {
         }
 
         final useMobileSheet = _useMobileMapSheet(context);
+        final onBack = widget.onCloseRequested ??
+            () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                context.go('/');
+              }
+            };
+        void onRefresh() => context.read<RouteDetailsCubit>().refresh();
+
         if (useMobileSheet) {
-          headerTitleWidget = Text(AppTexts.routeDetailsTitle);
+          if (state is RouteDetailsLoading) {
+            final sheetScope = MobileSheetScope.maybeOf(context);
+            if (sheetScope != null) {
+              return Column(
+                children: [
+                  SingleChildScrollView(
+                    controller: sheetScope.scrollController,
+                    physics: const ClampingScrollPhysics(),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 40,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .outlineVariant,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Row(
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.arrow_back),
+                                visualDensity: VisualDensity.compact,
+                                tooltip: AppTexts.back,
+                                onPressed: onBack,
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              Expanded(
+                                child: Text(
+                                  AppTexts.routeDetailsTitle,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Expanded(
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                ],
+              );
+            }
+            return Stack(
+              children: [
+                const Center(child: CircularProgressIndicator()),
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back),
+                      tooltip: AppTexts.back,
+                      onPressed: onBack,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
+          if (state is RouteDetailsLoaded) {
+            return RouteDetailsMobileSheet(
+              routeData: state.routeData,
+              todayDateString: todayDateString,
+              onBack: onBack,
+              onRefresh: onRefresh,
+              onOpenTripDetailsRequested: widget.onOpenTripDetailsRequested ??
+                  (tripId, serviceDay) {
+                    final encodedTripId = Uri.encodeComponent(tripId);
+                    if (serviceDay.isNotEmpty) {
+                      context.push('/trip/$encodedTripId?date=$serviceDay');
+                    } else {
+                      context.push('/trip/$encodedTripId');
+                    }
+                  },
+            );
+          }
+          return const SizedBox.shrink();
         }
 
         return Column(
           children: [
             ScreenHeader(
               title: headerTitleWidget,
-              onBack: widget.onCloseRequested ?? () => Navigator.of(context).pop(),
+              onBack: onBack,
               actions: [
                 IconButton(
                   icon: const Icon(Icons.refresh_rounded),
                   tooltip: AppTexts.isHungarian ? 'Frissítés' : 'Refresh',
-                  onPressed: () => context.read<RouteDetailsCubit>().refresh(),
+                  onPressed: onRefresh,
                 ),
               ],
             ),
@@ -190,20 +297,7 @@ class _RouteDetailsViewState extends State<RouteDetailsView> with RouteAware {
                   : state is RouteDetailsError
                       ? const SizedBox.shrink()
                       : state is RouteDetailsLoaded
-                          ? useMobileSheet
-                              ? RouteDetailsMobileSheet(
-                                  routeData: state.routeData,
-                                  todayDateString: todayDateString,
-                                  onOpenTripDetailsRequested: widget.onOpenTripDetailsRequested ?? (tripId, serviceDay) {
-                                    final encodedTripId = Uri.encodeComponent(tripId);
-                                    if (serviceDay.isNotEmpty) {
-                                      context.push('/trip/$encodedTripId?date=$serviceDay');
-                                    } else {
-                                      context.push('/trip/$encodedTripId');
-                                    }
-                                  },
-                                )
-                              : _buildContent(context, state.routeData, todayDateString)
+                          ? _buildContent(context, state.routeData, todayDateString)
                           : const SizedBox.shrink(),
             ),
           ],

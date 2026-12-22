@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:latlong2/latlong.dart';
+import '../../services/live_trip_tracker/live_trip_tracker.dart'
+    show RecordedStopTiming;
 import '../../utils/trip_details_utils.dart';
 import 'package:terka/theme/app_texts.dart';
 import '../realtime_time_text.dart';
@@ -10,6 +14,12 @@ import 'package:terka/theme/app_tokens.dart';
 class TripStopTimesList extends StatefulWidget {
   final List<TripStopTime> stopTimes;
   final String serviceDay;
+  final bool isLiveTrackingActive;
+  final int? liveCurrentStopIndex;
+  final String? liveNextStopId;
+  final bool liveIsAtStop;
+  final int? liveDelaySeconds;
+  final Map<int, RecordedStopTiming> liveRecordedStopTimings;
   final void Function({
     required String stopId,
     required String stopName,
@@ -20,6 +30,12 @@ class TripStopTimesList extends StatefulWidget {
     super.key,
     required this.stopTimes,
     required this.serviceDay,
+    this.isLiveTrackingActive = false,
+    this.liveCurrentStopIndex,
+    this.liveNextStopId,
+    this.liveIsAtStop = false,
+    this.liveDelaySeconds,
+    this.liveRecordedStopTimings = const {},
     required this.onStopTap,
   });
 
@@ -30,6 +46,19 @@ class TripStopTimesList extends StatefulWidget {
 class _TripStopTimesListState extends State<TripStopTimesList> {
   bool _showAllPassedStops = false;
 
+  RecordedStopTiming? _findRecordedTiming(int originalIndex, String stopId) {
+    final byIndex = widget.liveRecordedStopTimings[originalIndex];
+    if (byIndex != null && (stopId.isEmpty || byIndex.stopId == stopId)) {
+      return byIndex;
+    }
+    if (stopId.isNotEmpty) {
+      for (final timing in widget.liveRecordedStopTimings.values) {
+        if (timing.stopId == stopId) return timing;
+      }
+    }
+    return byIndex;
+  }
+
   @override
   Widget build(BuildContext context) {
     int lastPassedIndex = -1;
@@ -39,11 +68,22 @@ class _TripStopTimesListState extends State<TripStopTimesList> {
       }
     }
 
-    final hasEarlierPassedStops = lastPassedIndex >= 1;
-    final hiddenCount = lastPassedIndex;
-    final visibleStopTimes = (!hasEarlierPassedStops || _showAllPassedStops)
+    int effectiveLastPassedIndex = lastPassedIndex;
+    if (widget.isLiveTrackingActive &&
+        widget.liveCurrentStopIndex != null &&
+        widget.liveCurrentStopIndex! >= 0 &&
+        effectiveLastPassedIndex > widget.liveCurrentStopIndex!) {
+      effectiveLastPassedIndex =
+          math.min(effectiveLastPassedIndex, widget.liveCurrentStopIndex!);
+    }
+
+    final hasEarlierPassedStops = effectiveLastPassedIndex >= 1;
+    final hiddenCount = effectiveLastPassedIndex;
+    final startOffset =
+        (!hasEarlierPassedStops || _showAllPassedStops) ? 0 : effectiveLastPassedIndex;
+    final visibleStopTimes = startOffset == 0
         ? widget.stopTimes
-        : widget.stopTimes.sublist(lastPassedIndex);
+        : widget.stopTimes.sublist(startOffset);
 
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -110,12 +150,38 @@ class _TripStopTimesListState extends State<TripStopTimesList> {
                 DataColumn(label: Text(AppTexts.tripStopColumn)),
                 DataColumn(label: Text(AppTexts.stopTimeLabel), numeric: true),
               ],
-              rows: visibleStopTimes.map((stopTime) {
+              rows: visibleStopTimes.asMap().entries.map((entry) {
+                final originalIndex = startOffset + entry.key;
+                final stopTime = entry.value;
                 final stop = stopTime.stop;
                 final stopName = TripDetailsUtils.plainText(stop.name);
                 final stopId = stop.id;
                 final platformCode = stop.platformCode;
-                final passedStop = TripDetailsUtils.isPassedStop(stopTime, widget.serviceDay);
+
+                final hasLiveIndex = widget.isLiveTrackingActive &&
+                    widget.liveCurrentStopIndex != null &&
+                    widget.liveCurrentStopIndex! >= 0;
+
+                // Single active highlight: current stop while stopped in its geofence,
+                // otherwise only the upcoming next stop while in transit.
+                final isHighlightedAtStop = hasLiveIndex &&
+                    widget.liveIsAtStop &&
+                    originalIndex == widget.liveCurrentStopIndex;
+
+                final isHighlightedNextStop = widget.isLiveTrackingActive &&
+                    !widget.liveIsAtStop &&
+                    ((widget.liveNextStopId != null &&
+                            widget.liveNextStopId!.isNotEmpty &&
+                            stopId == widget.liveNextStopId) ||
+                        (hasLiveIndex &&
+                            originalIndex == widget.liveCurrentStopIndex! + 1));
+
+                final isHighlighted =
+                    isHighlightedAtStop || isHighlightedNextStop;
+
+                final passedStop = hasLiveIndex
+                    ? originalIndex < widget.liveCurrentStopIndex!
+                    : TripDetailsUtils.isPassedStop(stopTime, widget.serviceDay);
 
                 final alertsList = stop.alerts;
                 final hasAlerts = alertsList != null && alertsList.any((a) {
@@ -130,18 +196,49 @@ class _TripStopTimesListState extends State<TripStopTimesList> {
                     : null;
 
                 final scheduledArr = stopTime.scheduledArrival;
-                final arrDelay = stopTime.arrivalDelay;
-                final realtimeArr = (scheduledArr != null && arrDelay != null)
+                final scheduledDep = stopTime.scheduledDeparture;
+
+                int? arrDelay = stopTime.arrivalDelay;
+                int? depDelay = stopTime.departureDelay;
+                int? realtimeArr = (scheduledArr != null && arrDelay != null)
                     ? scheduledArr + arrDelay
                     : stopTime.realtimeArrival;
-
-                final scheduledDep = stopTime.scheduledDeparture;
-                final depDelay = stopTime.departureDelay;
-                final realtimeDep = (scheduledDep != null && depDelay != null)
+                int? realtimeDep = (scheduledDep != null && depDelay != null)
                     ? scheduledDep + depDelay
                     : stopTime.realtimeDeparture;
+                bool isRealtime = stopTime.isRealtime;
 
-                final isRealtime = stopTime.isRealtime;
+                if (widget.isLiveTrackingActive) {
+                  final recorded = _findRecordedTiming(originalIndex, stopId);
+                  if (recorded != null) {
+                    if (recorded.arrivalDelaySeconds != null &&
+                        scheduledArr != null) {
+                      arrDelay = recorded.arrivalDelaySeconds;
+                      realtimeArr = scheduledArr + arrDelay!;
+                      isRealtime = true;
+                    }
+                    if (recorded.departureDelaySeconds != null &&
+                        scheduledDep != null) {
+                      depDelay = recorded.departureDelaySeconds;
+                      realtimeDep = scheduledDep + depDelay!;
+                      isRealtime = true;
+                    }
+                  } else if (hasLiveIndex &&
+                      originalIndex > widget.liveCurrentStopIndex! &&
+                      widget.liveDelaySeconds != null) {
+                    final liveDelay = widget.liveDelaySeconds!;
+                    if (scheduledArr != null) {
+                      arrDelay = liveDelay;
+                      realtimeArr = scheduledArr + liveDelay;
+                      isRealtime = true;
+                    }
+                    if (scheduledDep != null) {
+                      depDelay = liveDelay;
+                      realtimeDep = scheduledDep + liveDelay;
+                      isRealtime = true;
+                    }
+                  }
+                }
 
                 final isSameTime =
                     realtimeArr != null &&
@@ -229,11 +326,85 @@ class _TripStopTimesListState extends State<TripStopTimesList> {
                   );
                 }
 
+                final rowColor = isHighlighted
+                    ? WidgetStatePropertyAll(
+                        colorScheme.primaryContainer.withValues(alpha: 0.35),
+                      )
+                    : null;
+
                 return DataRow(
+                  color: rowColor,
                   cells: [
                     DataCell(
                       Builder(
                         builder: (context) {
+                          final stopNameStyle = TextStyle(
+                            decoration: stopId.isNotEmpty
+                                ? TextDecoration.underline
+                                : TextDecoration.none,
+                            fontWeight: isHighlighted
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: isHighlighted ? colorScheme.primary : null,
+                          );
+
+                          final liveIcon = isHighlightedAtStop
+                              ? Padding(
+                                  padding: const EdgeInsets.only(right: AppSpacing.xs),
+                                  child: Icon(
+                                    Icons.place_rounded,
+                                    size: 16,
+                                    color: colorScheme.primary,
+                                  ),
+                                )
+                              : isHighlightedNextStop
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(right: AppSpacing.xs),
+                                      child: Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 15,
+                                        color: colorScheme.primary,
+                                      ),
+                                    )
+                                  : null;
+
+                          final labelRow = Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ?liveIcon,
+                              Flexible(
+                                child: Text(
+                                  stopName,
+                                  style: stopNameStyle,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (platformCode.isNotEmpty) ...[
+                                const SizedBox(width: AppSpacing.xs),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.xs,
+                                    vertical: AppSpacing.none,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant
+                                        .withValues(alpha: 0.5),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    platformCode,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          );
+
                           final stopWidget = stopId.isNotEmpty
                               ? InkWell(
                                   onTap: () => widget.onStopTap(
@@ -241,78 +412,9 @@ class _TripStopTimesListState extends State<TripStopTimesList> {
                                     stopName: stopName,
                                     initialStopPoint: point,
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          stopName,
-                                          style: const TextStyle(
-                                            decoration: TextDecoration.underline,
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      if (platformCode.isNotEmpty) ...[
-                                        const SizedBox(width: AppSpacing.xs),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: AppSpacing.xs,
-                                            vertical: AppSpacing.none,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .outlineVariant
-                                                .withValues(alpha: 0.5),
-                                            borderRadius: BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            platformCode,
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
+                                  child: labelRow,
                                 )
-                              : Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        stopName,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    if (platformCode.isNotEmpty) ...[
-                                      const SizedBox(width: AppSpacing.xs),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.xs,
-                                          vertical: AppSpacing.none,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .outlineVariant
-                                              .withValues(alpha: 0.5),
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          platformCode,
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                );
+                              : labelRow;
 
                           final contentWidget = restrictionText != null
                               ? Column(

@@ -745,18 +745,6 @@ class _PlanMapViewState extends State<PlanMapView>
                         )
                         .toList(),
                   ),
-                if (MapControls.showUserLocation && _currentPosition != null)
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: LatLng(_currentPosition!.latitude, _currentPosition!.longitude),
-                        width: 36,
-                        height: 36,
-                        alignment: Alignment.center,
-                        child: const UserLocationDot(),
-                      ),
-                    ],
-                  ),
                 if (widget.routeData.stops.isNotEmpty)
                   MarkerLayer(
                     markers: widget.routeData.stops
@@ -839,6 +827,24 @@ class _PlanMapViewState extends State<PlanMapView>
                           behavior: HitTestBehavior.opaque,
                           onTap: _toggleVehicleLabel,
                           child: _buildVehicleDot(widget.vehicleMarker!),
+                        ),
+                      ),
+                    ],
+                  ),
+                // User location dot rendered ABOVE polylines, stops, and vehicles.
+                if (MapControls.showUserLocation && _currentPosition != null)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: LatLng(
+                          _currentPosition!.latitude,
+                          _currentPosition!.longitude,
+                        ),
+                        width: 36,
+                        height: 36,
+                        alignment: Alignment.center,
+                        child: const IgnorePointer(
+                          child: UserLocationDot(),
                         ),
                       ),
                     ],

@@ -10,6 +10,7 @@ import '../../widgets/layout/desktop_sidebar_wrapper.dart';
 import '../../widgets/layout/screen_header.dart';
 import 'package:terka/theme/app_texts.dart';
 import '../../utils/layout_provider.dart';
+import '../main/widgets/mobile_sheet_scope.dart';
 
 import 'widgets/stop_details_mobile_sheet.dart';
 import 'widgets/stop_details_tabs.dart';
@@ -39,19 +40,21 @@ class StopDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDesktop = LayoutProvider.isDesktop(context, breakpoint: 600);
-    final content = SafeArea(
-      child: StopDetailsView(
-        stopId: stopId,
-        initialStopName: initialStopName,
-        initialStopPoint: initialStopPoint,
-        onCloseRequested: onCloseRequested,
-        onPlanRouteToStop: onPlanRouteToStop,
-      ),
+    final view = StopDetailsView(
+      stopId: stopId,
+      initialStopName: initialStopName,
+      initialStopPoint: initialStopPoint,
+      onCloseRequested: onCloseRequested,
+      onPlanRouteToStop: onPlanRouteToStop,
     );
 
-    return isDesktop
-        ? DesktopSidebarWrapper(child: content)
-        : Scaffold(body: content);
+    if (isDesktop) {
+      return DesktopSidebarWrapper(child: SafeArea(child: view));
+    }
+    if (MobileSheetScope.maybeOf(context) != null) {
+      return Material(type: MaterialType.transparency, child: view);
+    }
+    return Scaffold(body: view);
   }
 }
 
@@ -156,8 +159,50 @@ class _StopDetailsViewState extends State<StopDetailsView> with RouteAware {
         occurrenceBudapest.day == selectedDate.day;
   }
 
+  void _handleBack(BuildContext context) {
+    if (widget.onCloseRequested != null) {
+      widget.onCloseRequested!();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      context.go('/');
+    }
+  }
+
+  void _handlePlanRouteToStop(
+    BuildContext context,
+    StopDetailsState state,
+    String stopName,
+  ) {
+    if (widget.onPlanRouteToStop == null) return;
+    final lat = state is StopDetailsLoaded
+        ? StopDetailsUtils.asNum(state.stop['lat'])?.toDouble()
+        : null;
+    final lon = state is StopDetailsLoaded
+        ? StopDetailsUtils.asNum(state.stop['lon'])?.toDouble()
+        : null;
+    final finalLat = lat ?? widget.initialStopPoint?.latitude;
+    final finalLon = lon ?? widget.initialStopPoint?.longitude;
+
+    if (finalLat != null && finalLon != null) {
+      widget.onPlanRouteToStop!(
+        stopName,
+        LatLng(finalLat, finalLon),
+        widget.stopId,
+      );
+      if (widget.onCloseRequested == null && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isMobile = !LayoutProvider.isDesktop(
+      context,
+      breakpoint: StopDetailsScreen.desktopBreakpoint,
+    );
+
     return BlocConsumer<StopDetailsCubit, StopDetailsState>(
       listener: (context, state) {
         if (state is StopDetailsLoaded && state.refreshError != null) {
@@ -191,6 +236,16 @@ class _StopDetailsViewState extends State<StopDetailsView> with RouteAware {
 
         final isRefreshing = state is StopDetailsLoaded && state.isRefreshing;
 
+        if (isMobile) {
+          return _buildBody(
+            context,
+            state,
+            stopName: stopName,
+            stopNameUsesSpanFont: stopNameUsesSpanFont,
+            isRefreshing: isRefreshing,
+          );
+        }
+
         return Column(
           children: [
             ScreenHeader(
@@ -202,41 +257,14 @@ class _StopDetailsViewState extends State<StopDetailsView> with RouteAware {
                   leadingDistribution: stopNameUsesSpanFont ? TextLeadingDistribution.even : null,
                 ),
               ),
-              onBack: () {
-                if (widget.onCloseRequested != null) {
-                  widget.onCloseRequested!();
-                } else if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                } else {
-                  context.go('/');
-                }
-              },
+              onBack: () => _handleBack(context),
               actions: [
                 if (widget.onPlanRouteToStop != null)
                   IconButton(
                     icon: const Icon(Icons.directions),
                     tooltip: AppTexts.isHungarian ? 'Útvonaltervezés ide' : 'Plan route here',
-                    onPressed: () {
-                      final lat = state is StopDetailsLoaded
-                          ? StopDetailsUtils.asNum(state.stop['lat'])?.toDouble()
-                          : null;
-                      final lon = state is StopDetailsLoaded
-                          ? StopDetailsUtils.asNum(state.stop['lon'])?.toDouble()
-                          : null;
-                      final finalLat = lat ?? widget.initialStopPoint?.latitude;
-                      final finalLon = lon ?? widget.initialStopPoint?.longitude;
-
-                      if (finalLat != null && finalLon != null) {
-                        widget.onPlanRouteToStop!(
-                          stopName,
-                          LatLng(finalLat, finalLon),
-                          widget.stopId,
-                        );
-                        if (widget.onCloseRequested == null && Navigator.of(context).canPop()) {
-                          Navigator.of(context).pop();
-                        }
-                      }
-                    },
+                    onPressed: () =>
+                        _handlePlanRouteToStop(context, state, stopName),
                   ),
                 IconButton(
                   icon: isRefreshing
@@ -254,7 +282,13 @@ class _StopDetailsViewState extends State<StopDetailsView> with RouteAware {
               ],
             ),
             Flexible(
-              child: _buildBody(context, state),
+              child: _buildBody(
+                context,
+                state,
+                stopName: stopName,
+                stopNameUsesSpanFont: stopNameUsesSpanFont,
+                isRefreshing: isRefreshing,
+              ),
             ),
           ],
         );
@@ -262,8 +296,91 @@ class _StopDetailsViewState extends State<StopDetailsView> with RouteAware {
     );
   }
 
-  Widget _buildBody(BuildContext context, StopDetailsState state) {
+  Widget _buildBody(
+    BuildContext context,
+    StopDetailsState state, {
+    required String stopName,
+    required bool stopNameUsesSpanFont,
+    required bool isRefreshing,
+  }) {
+    final isMobile = !LayoutProvider.isDesktop(
+      context,
+      breakpoint: StopDetailsScreen.desktopBreakpoint,
+    );
+
     if (state is StopDetailsLoading) {
+      if (isMobile) {
+        final sheetScope = MobileSheetScope.maybeOf(context);
+        if (sheetScope != null) {
+          return Column(
+            children: [
+              SingleChildScrollView(
+                controller: sheetScope.scrollController,
+                physics: const ClampingScrollPhysics(),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.arrow_back),
+                            visualDensity: VisualDensity.compact,
+                            tooltip: AppTexts.back,
+                            onPressed: () => _handleBack(context),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              stopName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Expanded(
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ],
+          );
+        }
+        return Stack(
+          children: [
+            const Center(child: CircularProgressIndicator()),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: AppTexts.back,
+                  onPressed: () => _handleBack(context),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -306,13 +423,19 @@ class _StopDetailsViewState extends State<StopDetailsView> with RouteAware {
               .toList()
           : departuresOnly;
 
-      final isMobile = !LayoutProvider.isDesktop(context, breakpoint: StopDetailsScreen.desktopBreakpoint);
-
       if (isMobile) {
         return StopDetailsMobileSheet(
           stop: stop,
           initialStopPoint: widget.initialStopPoint,
           initialStopName: widget.initialStopName,
+          stopName: stopName,
+          stopNameUsesSpanFont: stopNameUsesSpanFont,
+          onBack: () => _handleBack(context),
+          isRefreshing: isRefreshing,
+          onRefresh: () => context.read<StopDetailsCubit>().refresh(),
+          onPlanRouteToStop: widget.onPlanRouteToStop != null
+              ? () => _handlePlanRouteToStop(context, state, stopName)
+              : null,
           now: now,
           hasPast: hasPast,
           visibleArrivals: visibleArrivals,

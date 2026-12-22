@@ -942,21 +942,6 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
                               )
                               .toList(),
                         ),
-                      if (MapControls.showUserLocation && _currentPosition != null)
-                        MarkerLayer(
-                          markers: [
-                            Marker(
-                              point: LatLng(
-                                _currentPosition!.latitude,
-                                _currentPosition!.longitude,
-                              ),
-                              width: 36,
-                              height: 36,
-                              alignment: Alignment.center,
-                              child: const UserLocationDot(),
-                            ),
-                          ],
-                        ),
                       ..._buildMapStopLayers(),
                       if (routeData != null && routeData.stops.isNotEmpty)
                         MarkerLayer(
@@ -1108,6 +1093,24 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
                               child: _buildMapStopDot(
                                 mapState.stopHighlightBearing,
                                 isSelected: true,
+                              ),
+                            ),
+                          ],
+                        ),
+                      // User location dot rendered ABOVE polylines, stops, and vehicles.
+                      if (MapControls.showUserLocation && _currentPosition != null)
+                        MarkerLayer(
+                          markers: [
+                            Marker(
+                              point: LatLng(
+                                _currentPosition!.latitude,
+                                _currentPosition!.longitude,
+                              ),
+                              width: 36,
+                              height: 36,
+                              alignment: Alignment.center,
+                              child: const IgnorePointer(
+                                child: UserLocationDot(),
                               ),
                             ),
                           ],

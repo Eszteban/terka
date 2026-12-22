@@ -176,7 +176,10 @@ class _MainScreenState extends State<MainScreen> {
               location == '/' ||
               location == '/plan' ||
               location == '/news' ||
-              location == '/profile';
+              location == '/profile' ||
+              location.startsWith('/trip/') ||
+              location.startsWith('/stop/') ||
+              location.startsWith('/route/');
           final MobileActiveSheet mobileActiveSheet;
           if (location.startsWith('/plan')) {
             mobileActiveSheet = MobileActiveSheet.plan;
@@ -184,6 +187,12 @@ class _MainScreenState extends State<MainScreen> {
             mobileActiveSheet = MobileActiveSheet.news;
           } else if (location.startsWith('/profile')) {
             mobileActiveSheet = MobileActiveSheet.profile;
+          } else if (location.startsWith('/trip/')) {
+            mobileActiveSheet = MobileActiveSheet.trip;
+          } else if (location.startsWith('/stop/')) {
+            mobileActiveSheet = MobileActiveSheet.stop;
+          } else if (location.startsWith('/route/')) {
+            mobileActiveSheet = MobileActiveSheet.route;
           } else {
             mobileActiveSheet = MobileActiveSheet.none;
           }

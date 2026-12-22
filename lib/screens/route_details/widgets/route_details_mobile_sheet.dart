@@ -5,6 +5,7 @@ import '../../../widgets/maps/map_view.dart';
 import '../../../widgets/line_badge.dart';
 import '../../../utils/stop_details_utils.dart';
 import '../../../utils/trip_details_utils.dart';
+import '../../main/widgets/mobile_sheet_scope.dart';
 import 'route_trip_card.dart';
 import 'package:terka/theme/app_tokens.dart';
 
@@ -15,12 +16,16 @@ class RouteDetailsMobileSheet extends StatelessWidget {
 
   final Map<String, dynamic> routeData;
   final String todayDateString;
+  final VoidCallback? onBack;
+  final VoidCallback? onRefresh;
   final void Function(String tripId, String serviceDay) onOpenTripDetailsRequested;
 
   const RouteDetailsMobileSheet({
     super.key,
     required this.routeData,
     required this.todayDateString,
+    this.onBack,
+    this.onRefresh,
     required this.onOpenTripDetailsRequested,
   });
 
@@ -76,7 +81,17 @@ class RouteDetailsMobileSheet extends StatelessWidget {
       );
     }
 
+    final sheetScope = MobileSheetScope.maybeOf(context);
+    if (sheetScope != null) {
+      return _buildSheetInnerContent(
+        context,
+        sheetScope.scrollController,
+        headerTitleWidget,
+      );
+    }
+
     final screenHeight = MediaQuery.of(context).size.height;
+    final topSafeInset = MediaQuery.of(context).viewPadding.top;
     final controlsBottomInset = screenHeight * _mobileSheetInitialSize + 24;
 
     return Stack(
@@ -89,7 +104,7 @@ class RouteDetailsMobileSheet extends StatelessWidget {
             hideGeneralStopsAndVehicles: false,
             routeFitPadding: EdgeInsets.fromLTRB(
               48,
-              48,
+              topSafeInset + 48,
               48,
               controlsBottomInset + 120,
             ),
@@ -120,44 +135,94 @@ class RouteDetailsMobileSheet extends StatelessWidget {
                   ),
                   child: Material(
                     color: AppColors.transparent,
-                    child: SingleChildScrollView(
-                      controller: scrollController,
-                      physics: const ClampingScrollPhysics(),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xl),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Center(
-                              child: Container(
-                                width: 42,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: colorScheme.outlineVariant,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Center(
-                              child: Text(
-                                AppTexts.tripSwipeInstruction,
-                                style: Theme.of(context).textTheme.labelLarge,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            headerTitleWidget,
-                            const SizedBox(height: AppSpacing.lg),
-                            _buildTripsList(),
-                          ],
-                        ),
-                      ),
+                    child: _buildSheetInnerContent(
+                      context,
+                      scrollController,
+                      headerTitleWidget,
                     ),
                   ),
                 ),
               ),
             );
           },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSheetInnerContent(
+    BuildContext context,
+    ScrollController scrollController,
+    Widget headerTitleWidget,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        SingleChildScrollView(
+          controller: scrollController,
+          physics: const ClampingScrollPhysics(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    if (onBack != null)
+                      IconButton(
+                        key: const Key('route_sheet_back_button'),
+                        icon: const Icon(Icons.arrow_back),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: AppTexts.back,
+                        onPressed: onBack,
+                      ),
+                    Expanded(child: headerTitleWidget),
+                    if (onRefresh != null)
+                      IconButton(
+                        icon: const Icon(Icons.refresh_rounded),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: AppTexts.isHungarian ? 'Frissítés' : 'Refresh',
+                        onPressed: onRefresh,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Center(
+                  child: Text(
+                    AppTexts.tripSwipeInstruction,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.none,
+              AppSpacing.md,
+              AppSpacing.xl,
+            ),
+            child: _buildTripsList(),
+          ),
         ),
       ],
     );

@@ -158,7 +158,7 @@ class AppRouter {
                     },
                   ),
                 );
-              })),
+              }), noMobileTransition: true),
             ),
             GoRoute(
               path: '/routes/:routeId',
@@ -200,7 +200,7 @@ class AppRouter {
                     },
                   ),
                 );
-              })),
+              }), noMobileTransition: true),
             ),
             GoRoute(
               path: '/trip/:tripId',
@@ -239,7 +239,7 @@ class AppRouter {
                     },
                   ),
                 );
-              })),
+              }), noMobileTransition: true),
             ),
             GoRoute(
               path: '/news',

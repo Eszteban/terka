@@ -6,9 +6,13 @@ import 'package:terka/injection_container.dart';
 import 'package:terka/models/suggestion_entry.dart';
 import 'package:terka/repositories/search_repository.dart';
 import 'package:terka/repositories/transit_repository.dart';
+import 'package:terka/screens/main/widgets/mobile_sheet_scope.dart';
 import 'package:terka/screens/main/widgets/unified_search_overlay.dart';
+import 'package:terka/screens/stop_details/widgets/stop_details_mobile_sheet.dart';
+import 'package:terka/screens/trip_details/widgets/trip_details_mobile_sheet.dart';
 import 'package:terka/theme/app_texts.dart';
 import 'package:terka/widgets/forms/route_plan_form.dart';
+import 'package:terka/widgets/maps/plan_map_view.dart';
 import 'package:terka/widgets/navigation/mobile_bottom_capsule.dart';
 
 class _FakeSearchRepository implements SearchRepository {
@@ -181,5 +185,102 @@ void main() {
     expect(find.byKey(const Key('route_plan_icon_submit')), findsOneWidget);
     expect(find.text(AppTexts.formSearch), findsNothing);
     expect(toController.text, 'Keleti pályaudvar');
+  });
+
+  testWidgets(
+      'TripDetailsMobileSheet omits PlanMapView and DraggableScrollableSheet inside MobileSheetScope',
+      (tester) async {
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
+    var backPressed = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MobileSheetScope(
+            scrollController: scrollController,
+            child: TripDetailsMobileSheet(
+              trip: const {
+                'tripShortName': 'IC 123',
+                'tripHeadsign': 'Nyíregyháza',
+                'route': {
+                  'shortName': 'IC',
+                  'color': '1D4ED8',
+                  'textColor': 'FFFFFF',
+                },
+                'stoptimesForDate': [],
+              },
+              tripId: 't1',
+              serviceDay: '2026-12-22',
+              onBack: () => backPressed = true,
+              onStopTap: ({
+                required stopId,
+                required stopName,
+                required initialStopPoint,
+              }) {},
+              stopInfoCardBuilder: (_, _) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(PlanMapView), findsNothing);
+    expect(find.byType(DraggableScrollableSheet), findsNothing);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.text('Nyíregyháza'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('trip_sheet_back_button')));
+    await tester.pump();
+    expect(backPressed, isTrue);
+  });
+
+  testWidgets(
+      'StopDetailsMobileSheet omits PlanMapView and DraggableScrollableSheet inside MobileSheetScope',
+      (tester) async {
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
+    var backPressed = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MobileSheetScope(
+            scrollController: scrollController,
+            child: StopDetailsMobileSheet(
+              stop: const {'name': 'Keleti pályaudvar'},
+              initialStopPoint: null,
+              initialStopName: 'Keleti pályaudvar',
+              stopName: 'Keleti pályaudvar',
+              onBack: () => backPressed = true,
+              now: DateTime(2026, 12, 22, 12, 0),
+              hasPast: false,
+              visibleArrivals: const [],
+              visibleDepartures: const [],
+              selectedDate: DateTime(2026, 12, 22),
+              showPastDepartures: false,
+              selectedLines: const {},
+              uniqueLines: const [],
+              onLineSelected: (_, _) {},
+              onClearLineSelection: () {},
+              onPickDate: () {},
+              onTogglePastDepartures: () {},
+              onStepSelectedDate: (_) {},
+              onGoToToday: () {},
+              onOpenTripDetails: ({required tripId, required serviceDay}) {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(PlanMapView), findsNothing);
+    expect(find.byType(DraggableScrollableSheet), findsNothing);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.text('Keleti pályaudvar'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('stop_sheet_back_button')));
+    await tester.pump();
+    expect(backPressed, isTrue);
   });
 }
