@@ -20,9 +20,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+    private lateinit var appUpdaterHelper: AppUpdaterHelper
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        appUpdaterHelper = AppUpdaterHelper(this)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -97,6 +99,55 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        val updaterChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            AppUpdaterHelper.CHANNEL_NAME
+        )
+        updaterChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "downloadApk" -> {
+                    val url = call.argument<String>("url")
+                    val fileName = call.argument<String>("fileName") ?: "terka_update.apk"
+                    if (url.isNullOrBlank()) {
+                        result.error("INVALID_URL", "Missing APK download URL", null)
+                    } else {
+                        appUpdaterHelper.downloadApk(url, fileName, updaterChannel, result)
+                    }
+                }
+                "cancelDownload" -> {
+                    appUpdaterHelper.cancelDownload()
+                    result.success(null)
+                }
+                "installApk" -> {
+                    val filePath = call.argument<String>("filePath")
+                    if (filePath.isNullOrBlank()) {
+                        result.error("INVALID_PATH", "Missing APK file path", null)
+                    } else {
+                        appUpdaterHelper.installApk(filePath, result)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (::appUpdaterHelper.isInitialized &&
+            appUpdaterHelper.handleActivityResult(requestCode)
+        ) {
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onDestroy() {
+        if (::appUpdaterHelper.isInitialized) {
+            appUpdaterHelper.dispose()
+        }
+        super.onDestroy()
     }
 
     override fun onRequestPermissionsResult(

@@ -61,8 +61,8 @@ class AppTexts {
   static String get aboutTitle => isHungarian ? 'Névjegy' : 'About';
   static String get aboutAppName => isHungarian ? 'Alkalmazás' : 'Application';
   static String aboutDescription(String appName) => isHungarian
-      ? '$appName - Teljesen Részletes Közlekedési Adatbázis'
-      : '$appName - Fully Detailed Transport Database';
+      ? 'TERKA - Teljesen Részletes Közlekedési Adatbázis'
+      : 'TERKA - Fully Detailed Transport Database';
   static String version(String version) =>
       isHungarian ? 'Verzió: $version' : 'Version: $version';
   static String get aboutCreatedByAuthor => isHungarian
@@ -82,8 +82,8 @@ class AppTexts {
       isHungarian ? 'Külön köszönet' : 'Special thanks';
   static String get aboutHosting => isHungarian ? 'Hosztolás' : 'Hosting';
   static String get aboutHostingDescription => isHungarian
-      ? 'A hosztolásért a Rakhoszt felel.'
-      : 'Hosting is provided by Rakhoszt.';
+      ? 'A webes váltózat hosztolása a Rakhoszt webtárhelyén történik.'
+      : 'Hosting of web version is provided by Rakhoszt.';
   static String get aboutDeveloper => isHungarian ? 'Fejlesztő' : 'Developer';
   static String get aboutContactDeveloper =>
       isHungarian ? 'Kapcsolat' : 'Contact';
@@ -306,6 +306,53 @@ class AppTexts {
   static String get profileLayoutMobile => isHungarian ? 'Mobil' : 'Mobile';
   static String get profileLayoutAutomatic => isHungarian ? 'Auto' : 'Auto';
   static String get profileLayoutTablet => isHungarian ? 'Tablet' : 'Tablet';
+
+  // App Updater
+  static String get updaterTitle =>
+      isHungarian ? 'Frissítések' : 'Updates';
+  static String updaterCurrentVersion(String version) => isHungarian
+      ? 'Jelenlegi verzió: $version'
+      : 'Current version: $version';
+  static String get updaterCheckButton =>
+      isHungarian ? 'Frissítés keresése' : 'Check for updates';
+  static String get updaterChecking =>
+      isHungarian ? 'Frissítés keresése...' : 'Checking for updates...';
+  static String get updaterUpToDate =>
+      isHungarian ? 'A legfrissebb verziót használod.' : 'You are up to date.';
+  static String get updaterNoReleases => isHungarian
+      ? 'Nem található közzétett kiadás a GitHubon.'
+      : 'No published releases found on GitHub.';
+  static String updaterAvailable(String version) => isHungarian
+      ? 'Új verzió érhető el: $version'
+      : 'New version available: $version';
+  static String get updaterReleaseNotes =>
+      isHungarian ? 'Újdonságok' : 'Release notes';
+  static String get updaterDownloadAndInstall =>
+      isHungarian ? 'Letöltés és telepítés' : 'Download and install';
+  static String get updaterOpenOnGithub =>
+      isHungarian ? 'Megnyitás GitHubon' : 'Open on GitHub';
+  static String get updaterDownloading =>
+      isHungarian ? 'Letöltés folyamatban...' : 'Downloading update...';
+  static String get updaterCancel => isHungarian ? 'Mégse' : 'Cancel';
+  static String get updaterInstallNow =>
+      isHungarian ? 'Telepítés indítása' : 'Install update';
+  static String get updaterDownloadedReady => isHungarian
+      ? 'A frissítés letöltődött, telepítésre kész.'
+      : 'Update downloaded and ready to install.';
+  static String get updaterPermissionRequired => isHungarian
+      ? 'Engedélyezd az ismeretlen alkalmazások telepítését a beállításokban, majd próbáld újra.'
+      : 'Allow installing unknown apps in settings, then try again.';
+  static String get updaterCheckError => isHungarian
+      ? 'Nem sikerült ellenőrizni a frissítéseket.'
+      : 'Failed to check for updates.';
+  static String get updaterDownloadError => isHungarian
+      ? 'Nem sikerült letölteni a frissítést.'
+      : 'Failed to download the update.';
+  static String get updaterInstallError => isHungarian
+      ? 'Nem sikerült elindítani a telepítőt.'
+      : 'Failed to launch the installer.';
+  static String get updaterRetry =>
+      isHungarian ? 'Újrapróbálás' : 'Retry';
 
   // Main Screen
   static String get mainDefaultPlanResponse =>

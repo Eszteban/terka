@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
@@ -8,6 +9,7 @@ import 'add_ticket_screen.dart';
 import 'about_screen.dart';
 import 'tickets_screen.dart';
 import 'manage_pass_types_screen.dart';
+import '../widgets/app_updater_card.dart';
 import '../widgets/layout/desktop_sidebar_wrapper.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -354,6 +356,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
         ),
+        if (!kIsWeb && !forceTabletLayout) ...[
+          const SizedBox(height: AppSpacing.xl),
+          const AppUpdaterCard(),
+        ],
         const SizedBox(height: AppSpacing.xl),
         Card(
           child: Padding(
